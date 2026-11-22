@@ -21,14 +21,13 @@ export class RegisterComponent {
   // DATOS DEL FORMULARIO (Coincide con el HTML)
   nuevoUsuario = {
     correo: '',
-    password: '',
-    rol: '' // Inicializado vacío para el select
+    password: ''
   };
 
   // MÉTODO PARA REGISTRAR
   registrar() {
     // 1. Validaciones básicas visuales
-    if (!this.nuevoUsuario.correo || !this.nuevoUsuario.password || !this.nuevoUsuario.rol) {
+    if (!this.nuevoUsuario.correo || !this.nuevoUsuario.password) {
       alert('⚠️ Por favor, completa todos los campos para continuar.');
       return;
     }
@@ -38,8 +37,7 @@ export class RegisterComponent {
     // Hacemos el mapeo aquí:
     const datosParaBackend = {
       email: this.nuevoUsuario.correo, 
-      password: this.nuevoUsuario.password,
-      rol: this.nuevoUsuario.rol
+      password: this.nuevoUsuario.password
     };
 
     // 3. ENVIAR AL SERVICIO

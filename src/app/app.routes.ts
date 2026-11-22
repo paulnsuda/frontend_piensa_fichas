@@ -1,17 +1,5 @@
-import { Routes, Router } from '@angular/router';
-import { inject } from '@angular/core';
-import { AuthService } from './guards/auth.service';
-
-/**
- * Guard funcional para proteger las rutas.
- * Verifica si el usuario tiene un token válido antes de permitir el acceso.
- */
-export const authGuard = () => {
-  const auth = inject(AuthService);
-  const router = inject(Router);
-  // Si está logueado permite el paso, de lo contrario redirige a login.
-  return auth.isLoggedIn() ? true : router.parseUrl('/login');
-};
+import { Routes } from '@angular/router';
+import { authGuard } from './guards/auth.guard';
 
 export const routes: Routes = [
   // ======================================
@@ -26,6 +14,11 @@ export const routes: Routes = [
     path: 'register',
     loadComponent: () => import('./pages/register/register.component').then(m => m.RegisterComponent),
     title: 'Registro'
+  },
+  {
+    path: 'unauthorized',
+    loadComponent: () => import('./pages/unauthorized/unauthorized.component').then(m => m.UnauthorizedComponent),
+    title: 'Acceso denegado'
   },
 
   // ======================================

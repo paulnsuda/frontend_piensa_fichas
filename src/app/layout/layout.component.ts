@@ -13,7 +13,7 @@ export class LayoutComponent implements OnInit {
   private authService = inject(AuthService);
   
   rol: string | null = '';
-  menuAbierto = false; // 👈 Agrega esta línea
+  menuAbierto = false;
 
   ngOnInit() {
     this.rol = this.authService.getUserRole();

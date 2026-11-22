@@ -8,11 +8,15 @@ export function roleGuard(expectedRole: string): CanActivateFn {
     const auth = inject(AuthService);
     const router = inject(Router);
 
-    const role = auth.getUserRole();
-    if (auth.isLoggedIn() && role === expectedRole) {
+    if (!auth.isLoggedIn()) {
+      return router.parseUrl('/login');
+    }
+
+    const role = auth.getUserRole()?.toLowerCase();
+    if (role === expectedRole.toLowerCase()) {
       return true;
     }
 
-    return router.parseUrl('/unauthorized'); // o redirige a /home si prefieres
+    return router.parseUrl('/unauthorized');
   };
 }

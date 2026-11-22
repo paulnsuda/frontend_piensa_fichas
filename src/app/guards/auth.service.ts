@@ -60,13 +60,17 @@ export class AuthService {
   }
 
   getUserRole(): string | null {
-    const t = this.token;
-    if (!t || !this.isTokenValid(t)) { return null; }
+    const payload = this.getValidPayload();
+    return payload?.role ?? payload?.rol ?? null;
+  }
 
-    try {
-      const payload = JSON.parse(atob(t.split('.')[1]));
-      return payload.role ?? payload.rol ?? null;
-    } catch { return null; }
+  getUserId(): number | string | null {
+    const payload = this.getValidPayload();
+    return payload?.sub ?? payload?.id ?? payload?.userId ?? null;
+  }
+
+  isProfesor(): boolean {
+    return this.getUserRole()?.toLowerCase() === 'profesor';
   }
 
   /* --------------- privados --------------- */
@@ -74,11 +78,31 @@ export class AuthService {
     localStorage.setItem(this.TOKEN_KEY, token);
   }
 
-  private isTokenValid(token: string): boolean {
+  /** Decodifica el payload de un JWT (base64url -> base64 -> JSON). */
+  private decodePayload(token: string): any | null {
     try {
       const [, payload] = token.split('.');
-      JSON.parse(atob(payload));
-      return true;
-    } catch { return false; }
+      if (!payload) { return null; }
+      let base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+      const pad = base64.length % 4;
+      if (pad) { base64 += '='.repeat(4 - pad); }
+      // Soporta caracteres UTF-8 en el payload
+      const json = decodeURIComponent(
+        atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('')
+      );
+      return JSON.parse(json);
+    } catch { return null; }
+  }
+
+  private getValidPayload(): any | null {
+    const t = this.token;
+    if (!t || !this.isTokenValid(t)) { return null; }
+    return this.decodePayload(t);
+  }
+
+  private isTokenValid(token: string): boolean {
+    const payload = this.decodePayload(token);
+    if (!payload || typeof payload.exp !== 'number') { return false; }
+    return payload.exp * 1000 > Date.now();
   }
 }

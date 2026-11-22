@@ -196,8 +196,8 @@ export class RecetasComponent implements OnInit {
       tipo_plato: this.nuevaReceta.tipo_plato,
       num_porciones: Number(this.nuevaReceta.num_porciones),
       
-      // ✅ Enviamos el peso en Kilos, convertido a String
-      tamano_porcion: String(pesoEnKilos), 
+      // ✅ Enviamos el peso en Kilos como número
+      tamano_porcion: Number(pesoEnKilos),
       
       procedimiento: this.nuevaReceta.procedimiento,
       costo_receta: Number(this.nuevaReceta.costo_receta),

@@ -1,19 +1,24 @@
-import { HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { catchError, throwError } from 'rxjs';
 import { AuthService } from '../guards/auth.service';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
   const token = authService.getToken();
 
-  if (token) {
-    const cloned = req.clone({
-      setHeaders: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    return next(cloned);
-  }
+  const request = token
+    ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
+    : req;
 
-  return next(req);
+  return next(request).pipe(
+    catchError((error: unknown) => {
+      // Token inválido o expirado: cerrar sesión.
+      // Se excluye el login, donde un 401 significa credenciales incorrectas.
+      if (error instanceof HttpErrorResponse && error.status === 401 && !req.url.includes('/auth/login')) {
+        authService.logout();
+      }
+      return throwError(() => error);
+    })
+  );
 };
