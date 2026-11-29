@@ -21,13 +21,13 @@
         <a routerLink="/home" routerLinkActive="text-blue-600 bg-blue-50" class="px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:text-blue-600 hover:bg-gray-50 transition">Inicio</a>
         <a routerLink="/ingredientes" routerLinkActive="text-blue-600 bg-blue-50" class="px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:text-blue-600 hover:bg-gray-50 transition">Ingredientes</a>
         <a routerLink="/listar-recetas" routerLinkActive="text-blue-600 bg-blue-50" class="px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:text-blue-600 hover:bg-gray-50 transition">Fichas</a>
-        <a routerLink="/compras" routerLinkActive="text-blue-600 bg-blue-50" class="px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:text-blue-600 hover:bg-gray-50 transition">Compras</a>
-        <a routerLink="/proveedores" routerLinkActive="text-blue-600 bg-blue-50" class="px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:text-blue-600 hover:bg-gray-50 transition">Proveedores</a>
+        <a *ngIf="esAdmin" routerLink="/admin/usuarios" routerLinkActive="text-blue-600 bg-blue-50" class="px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:text-blue-600 hover:bg-gray-50 transition">Usuarios</a>
       </div>
 
       <div class="hidden md:flex items-center gap-3">
-        <span *ngIf="rol" class="text-[10px] font-bold text-white bg-blue-500 px-2 py-1 rounded uppercase tracking-wider">
-          {{ rol }}
+        <span *ngIf="nombre" class="text-sm font-medium text-gray-700 max-w-[12rem] truncate" [title]="nombre">{{ nombre }}</span>
+        <span *ngIf="rol" class="text-xs font-bold px-2.5 py-1 rounded-full border" [ngClass]="rolClass">
+          {{ rolLabel }}
         </span>
         <button (click)="logout()" class="text-sm bg-red-100 text-red-600 hover:bg-red-200 px-4 py-2 rounded-md font-medium transition">
           Salir
@@ -41,12 +41,14 @@
       <a routerLink="/home" (click)="menuAbierto = false" routerLinkActive="bg-blue-50 text-blue-600" class="block px-3 py-2 rounded-md text-base font-medium text-gray-600">Inicio</a>
       <a routerLink="/ingredientes" (click)="menuAbierto = false" routerLinkActive="bg-blue-50 text-blue-600" class="block px-3 py-2 rounded-md text-base font-medium text-gray-600">Ingredientes</a>
       <a routerLink="/listar-recetas" (click)="menuAbierto = false" routerLinkActive="bg-blue-50 text-blue-600" class="block px-3 py-2 rounded-md text-base font-medium text-gray-600">Fichas</a>
-      <a routerLink="/compras" (click)="menuAbierto = false" routerLinkActive="bg-blue-50 text-blue-600" class="block px-3 py-2 rounded-md text-base font-medium text-gray-600">Compras</a>
-      <a routerLink="/proveedores" (click)="menuAbierto = false" routerLinkActive="bg-blue-50 text-blue-600" class="block px-3 py-2 rounded-md text-base font-medium text-gray-600">Proveedores</a>
+      <a *ngIf="esAdmin" routerLink="/admin/usuarios" (click)="menuAbierto = false" routerLinkActive="bg-blue-50 text-blue-600" class="block px-3 py-2 rounded-md text-base font-medium text-gray-600">Usuarios</a>
       
       <div class="pt-4 pb-2 border-t border-gray-100">
+        <div *ngIf="nombre || rol" class="flex items-center px-3 gap-2 mb-2">
+          <span class="text-sm font-medium text-gray-700 truncate">{{ nombre }}</span>
+          <span *ngIf="rol" class="text-xs font-bold px-2.5 py-1 rounded-full border shrink-0" [ngClass]="rolClass">{{ rolLabel }}</span>
+        </div>
         <div class="flex items-center px-3 gap-3">
-          <span class="text-xs font-bold text-white bg-blue-500 px-2 py-1 rounded uppercase">{{ rol }}</span>
           <button (click)="logout()" class="w-full text-left text-sm text-red-600 font-bold py-2">Cerrar sesión</button>
         </div>
       </div>

@@ -14,8 +14,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   return next(request).pipe(
     catchError((error: unknown) => {
       // Token inválido o expirado: cerrar sesión.
-      // Se excluye el login, donde un 401 significa credenciales incorrectas.
-      if (error instanceof HttpErrorResponse && error.status === 401 && !req.url.includes('/auth/login')) {
+      // Se excluye el login con Google, donde un 401 significa credencial rechazada.
+      if (error instanceof HttpErrorResponse && error.status === 401 && !req.url.includes('/auth/google')) {
         authService.logout();
       }
       return throwError(() => error);

@@ -1,5 +1,6 @@
 // src/environments/environment.prod.ts
 export const environment = {
   production: true,
-  apiUrl: 'https://backendpiensafichas-production.up.railway.app'  // ← tu URL definitiva
+  apiUrl: 'https://backendpiensafichas-production.up.railway.app',
+  googleClientId: '<PEGA AQUÍ TU CLIENT ID>'
 };

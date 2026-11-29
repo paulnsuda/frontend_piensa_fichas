@@ -73,19 +73,12 @@
       <span class="bg-indigo-100 text-indigo-600 p-1.5 rounded-lg text-sm">🚀</span>
       Acciones Rápidas
     </h2>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
       
       <a routerLink="/ingredientes" class="group bg-white p-6 rounded-2xl shadow-md shadow-slate-200 border border-slate-100 hover:border-indigo-500 hover:ring-1 hover:ring-indigo-500 transition-all cursor-pointer">
         <div class="flex flex-col items-center gap-3">
           <div class="h-14 w-14 bg-indigo-50 rounded-full flex items-center justify-center text-3xl group-hover:scale-110 transition-transform">🧂</div>
           <span class="font-bold text-slate-600 group-hover:text-indigo-600">Ingredientes</span>
-        </div>
-      </a>
-
-      <a routerLink="/compras" class="group bg-white p-6 rounded-2xl shadow-md shadow-slate-200 border border-slate-100 hover:border-blue-500 hover:ring-1 hover:ring-blue-500 transition-all cursor-pointer">
-        <div class="flex flex-col items-center gap-3">
-          <div class="h-14 w-14 bg-blue-50 rounded-full flex items-center justify-center text-3xl group-hover:scale-110 transition-transform">🛒</div>
-          <span class="font-bold text-slate-600 group-hover:text-blue-600">Registrar Compra</span>
         </div>
       </a>
 
@@ -103,56 +96,6 @@
         </div>
       </a>
 
-    </div>
-  </div>
-
-  <div class="bg-white rounded-3xl shadow-lg shadow-slate-200 overflow-hidden border border-slate-100">
-    <div class="p-6 bg-slate-50 border-b border-slate-200 flex justify-between items-center">
-      <h3 class="text-lg font-bold text-slate-800">📦 Últimos Movimientos de Stock</h3>
-      <a routerLink="/compras" class="text-sm font-bold text-indigo-600 hover:text-indigo-800 transition">Ver historial completo →</a>
-    </div>
-    
-    <div class="overflow-x-auto">
-      <table class="w-full text-left">
-        <thead class="bg-white text-slate-400 text-xs font-bold uppercase tracking-wider">
-          <tr>
-            <th class="px-8 py-4">Producto</th>
-            <th class="px-6 py-4">Proveedor</th>
-            <th class="px-6 py-4">Costo Total</th>
-            <th class="px-6 py-4">Fecha</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-100">
-          <tr *ngFor="let compra of stats.ultimasCompras" class="hover:bg-indigo-50/50 transition-colors">
-            <td class="px-8 py-4">
-              <div class="font-bold text-slate-700">{{ compra.ingrediente?.nombre_ingrediente || compra.nombre_presentacion }}</div>
-              <div class="text-xs text-slate-400 mt-0.5">Entrada de Almacén</div>
-            </td>
-            <td class="px-6 py-4">
-              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-800">
-                {{ compra.proveedor?.nombre || 'Varios' }}
-              </span>
-            </td>
-            <td class="px-6 py-4">
-              <span class="font-bold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-lg border border-emerald-100">
-                $ {{ compra.costo_final | number:'1.2-2' }}
-              </span>
-            </td>
-            <td class="px-6 py-4 text-sm text-slate-500">
-              {{ compra.fecha_compra | date:'dd MMM, yyyy' }}
-            </td>
-          </tr>
-          
-          <tr *ngIf="!stats.ultimasCompras || stats.ultimasCompras.length === 0">
-            <td colspan="4" class="px-8 py-12 text-center">
-              <div class="flex flex-col items-center justify-center text-slate-400">
-                <span class="text-4xl mb-2 opacity-50">📂</span>
-                <p>No hay registros recientes.</p>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
     </div>
   </div>
 

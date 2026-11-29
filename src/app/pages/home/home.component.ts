@@ -18,7 +18,6 @@ export class HomeComponent implements OnInit {
     totalRecetas: 0,
     totalIngredientes: 0,
     valorInventario: 0,
-    ultimasCompras: [],
     fechaActual: new Date() // 👈 Agregamos la fecha para el saludo
   };
 

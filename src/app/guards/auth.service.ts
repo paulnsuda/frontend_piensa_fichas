@@ -2,46 +2,49 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { tap, Observable } from 'rxjs';
-import { environment } from '../../environments/environment'; // 👈 Asegúrate de que esta ruta sea correcta
+import { environment } from '../../environments/environment';
+
+export type Rol = 'admin' | 'profesor' | 'estudiante';
+
+export interface UsuarioSesion {
+  id: number;
+  email: string;
+  nombre: string;
+  fotoUrl?: string | null;
+  rol: Rol;
+}
 
 export interface LoginResponse {
   access_token: string;
-  user: any;
+  user: UsuarioSesion;
 }
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
 
   private readonly TOKEN_KEY = 'token';
-  
-  // ✅ CORRECCIÓN APLICADA:
-  // Usamos environment.apiUrl.
-  // - En local leerá 'http://localhost:3000' (desde environment.ts)
-  // - En Vercel leerá 'https://...railway.app' (desde environment.prod.ts)
-  private readonly BASE = environment.apiUrl; 
+  private readonly USER_KEY = 'usuario';
+  private readonly BASE = environment.apiUrl;
 
-  /* ---------------- ctor ---------------- */
   constructor(private http: HttpClient,
-              private router: Router) {
-      // 👇 Este log te servirá para confirmar en la consola del navegador a dónde se está conectando
-      console.log('🔌 AuthService conectando a:', this.BASE);
-  }
+              private router: Router) {}
 
   /* --------------- end-points --------------- */
-  
-  login(dto: { email: string; password: string }): Observable<LoginResponse> {
-    return this.http
-      .post<LoginResponse>(`${this.BASE}/auth/login`, dto)
-      .pipe(tap(res => this.saveToken(res.access_token)));
-  }
 
-  register(dto: any) {
-    return this.http.post(`${this.BASE}/auth/register`, dto);
+  /** Envía el ID token de Google al backend y guarda el JWT propio de la app. */
+  loginConGoogle(credential: string): Observable<LoginResponse> {
+    return this.http
+      .post<LoginResponse>(`${this.BASE}/auth/google`, { credential })
+      .pipe(tap(res => this.guardarSesion(res)));
   }
 
   /* --------------- sesión --------------- */
   logout(): void {
     localStorage.removeItem(this.TOKEN_KEY);
+    localStorage.removeItem(this.USER_KEY);
+    if (typeof google !== 'undefined' && google.accounts?.id) {
+      google.accounts.id.disableAutoSelect();
+    }
     this.router.navigateByUrl('/login');
   }
 
@@ -59,9 +62,10 @@ export class AuthService {
     return !!t && this.isTokenValid(t);
   }
 
-  getUserRole(): string | null {
+  getUserRole(): Rol | null {
     const payload = this.getValidPayload();
-    return payload?.role ?? payload?.rol ?? null;
+    const rol = payload?.rol ?? payload?.role ?? this.getUsuarioGuardado()?.rol ?? null;
+    return rol ? (String(rol).toLowerCase() as Rol) : null;
   }
 
   getUserId(): number | string | null {
@@ -69,13 +73,38 @@ export class AuthService {
     return payload?.sub ?? payload?.id ?? payload?.userId ?? null;
   }
 
+  getNombre(): string {
+    if (!this.isLoggedIn()) { return ''; }
+    const payload = this.getValidPayload();
+    const user = this.getUsuarioGuardado();
+    return payload?.nombre ?? payload?.name ?? user?.nombre ?? payload?.email ?? user?.email ?? '';
+  }
+
+  isAdmin(): boolean {
+    return this.getUserRole() === 'admin';
+  }
+
   isProfesor(): boolean {
-    return this.getUserRole()?.toLowerCase() === 'profesor';
+    return this.getUserRole() === 'profesor';
+  }
+
+  isEstudiante(): boolean {
+    return this.getUserRole() === 'estudiante';
   }
 
   /* --------------- privados --------------- */
-  private saveToken(token: string): void {
-    localStorage.setItem(this.TOKEN_KEY, token);
+  private guardarSesion(res: LoginResponse): void {
+    localStorage.setItem(this.TOKEN_KEY, res.access_token);
+    if (res.user) {
+      localStorage.setItem(this.USER_KEY, JSON.stringify(res.user));
+    }
+  }
+
+  private getUsuarioGuardado(): UsuarioSesion | null {
+    try {
+      const raw = localStorage.getItem(this.USER_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
   }
 
   /** Decodifica el payload de un JWT (base64url -> base64 -> JSON). */

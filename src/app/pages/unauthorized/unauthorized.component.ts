@@ -15,7 +15,7 @@ import { RouterModule } from '@angular/router';
       </div>
       <h1 class="text-3xl font-extrabold text-slate-800 tracking-tight">Acceso denegado</h1>
       <p class="mt-2 text-slate-500 max-w-md">
-        No tienes permisos para acceder a esta sección. Solo los profesores pueden ver esta página.
+        No tienes permisos para acceder a esta sección. Tu rol no tiene acceso a esta página.
       </p>
       <a routerLink="/home"
          class="mt-8 py-3 px-6 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition">
