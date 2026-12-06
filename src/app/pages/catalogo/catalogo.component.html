@@ -1,0 +1,414 @@
+<div class="space-y-6">
+
+  <!-- Encabezado -->
+  <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight">Catálogo de ingredientes</h1>
+      <p class="text-sm text-slate-500 mt-1">Lista base de ingredientes que usan los estudiantes en sus fichas.</p>
+    </div>
+    <div class="flex flex-col sm:flex-row gap-2">
+      <button type="button" (click)="abrirImportar()"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition">
+        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" />
+        </svg>
+        Importar Excel
+      </button>
+      <button type="button" (click)="nuevo()"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-md shadow-teal-500/20 transition">
+        <span class="text-lg leading-none">+</span> Nuevo ingrediente
+      </button>
+    </div>
+  </div>
+
+  <!-- Filtros -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex flex-col lg:flex-row lg:items-center gap-3">
+    <div class="relative flex-1">
+      <svg class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z" />
+      </svg>
+      <input type="search" [value]="buscar()" (input)="onBuscar($any($event.target).value)"
+             placeholder="Buscar ingrediente…" aria-label="Buscar ingrediente" maxlength="150"
+             class="block w-full pl-9 pr-3 py-2.5 border border-slate-200 rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition" />
+    </div>
+
+    <select [value]="grupoFiltro() ?? ''" (change)="onGrupo($any($event.target).value)" aria-label="Filtrar por grupo"
+            class="block w-full lg:w-56 px-3 py-2.5 border border-slate-200 rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition">
+      <option value="">Todos los grupos</option>
+      @for (g of grupos; track g.value) {
+        <option [value]="g.value">{{ g.label }}</option>
+      }
+    </select>
+
+    <div class="flex items-center gap-3 px-1 select-none shrink-0">
+      <button type="button" role="switch" [attr.aria-checked]="mostrarInactivos()" (click)="toggleInactivos()"
+              aria-label="Mostrar inactivos"
+              class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2"
+              [ngClass]="mostrarInactivos() ? 'bg-teal-600' : 'bg-slate-300'">
+        <span class="inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform"
+              [ngClass]="mostrarInactivos() ? 'translate-x-5' : 'translate-x-0.5'"></span>
+      </button>
+      <span class="text-sm font-medium text-slate-600 cursor-pointer" (click)="toggleInactivos()">Mostrar inactivos</span>
+    </div>
+  </div>
+
+  <!-- Tabla agrupada -->
+  <div class="bg-white rounded-3xl shadow-lg shadow-slate-200 overflow-hidden border border-slate-100">
+    @if (cargando() && ingredientes().length === 0) {
+      <div class="px-8 py-12 text-center text-slate-400">Cargando ingredientes…</div>
+    } @else if (ingredientes().length === 0) {
+      <div class="px-8 py-12 flex flex-col items-center justify-center text-center text-slate-400">
+        <span class="text-4xl mb-2 opacity-50">🥕</span>
+        @if (errorCarga()) {
+          <p>{{ errorCarga() }}</p>
+          <button type="button" (click)="cargar()" class="mt-3 text-sm font-bold text-teal-600 hover:text-teal-700">Reintentar</button>
+        } @else if (hayFiltros()) {
+          <p>No hay ingredientes con esos filtros.</p>
+          <button type="button" (click)="limpiarFiltros()" class="mt-3 text-sm font-bold text-teal-600 hover:text-teal-700">Limpiar filtros</button>
+        } @else {
+          <p>Aún no hay ingredientes. Importa el Excel de la base de datos o crea uno.</p>
+        }
+      </div>
+    } @else {
+      <div class="overflow-x-auto transition-opacity" [class.opacity-60]="cargando()">
+        <table class="w-full text-left">
+          <thead class="bg-slate-50 text-slate-400 text-xs font-bold uppercase tracking-wider border-b border-slate-200">
+            <tr>
+              <th class="px-6 py-4">Ingrediente</th>
+              <th class="px-6 py-4">Unidad</th>
+              <th class="px-6 py-4">Estado</th>
+              <th class="px-6 py-4 text-right">Acciones</th>
+            </tr>
+          </thead>
+          @for (g of tabla(); track g.grupo) {
+            <tbody class="divide-y divide-slate-100 border-b border-slate-100 last:border-b-0">
+              <tr class="bg-slate-50/80">
+                <th colspan="4" scope="colgroup" class="px-6 py-2.5 text-sm font-bold text-slate-700">
+                  {{ g.label }}
+                  <span class="ml-2 inline-flex min-w-[1.75rem] justify-center px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-xs font-bold">{{ g.items.length }}</span>
+                </th>
+              </tr>
+              @for (i of g.items; track i.id) {
+                <tr class="transition-colors" [ngClass]="i.activo ? 'hover:bg-slate-50/70' : 'bg-slate-50 text-slate-400'">
+                  <td class="px-6 py-3 font-semibold" [ngClass]="i.activo ? 'text-slate-700' : 'text-slate-400'">{{ i.nombre }}</td>
+                  <td class="px-6 py-3 text-sm" [ngClass]="i.activo ? 'text-slate-600' : 'text-slate-400'">{{ i.unidad }}</td>
+                  <td class="px-6 py-3">
+                    <span class="text-xs font-bold px-2.5 py-1 rounded-full border whitespace-nowrap"
+                          [ngClass]="i.activo ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'">
+                      {{ i.activo ? 'Activo' : 'Inactivo' }}
+                    </span>
+                  </td>
+                  <td class="px-6 py-3">
+                    <div class="flex justify-end gap-2">
+                      <button type="button" (click)="editar(i)"
+                              class="px-3 py-1.5 rounded-lg text-sm font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition">Editar</button>
+                      @if (i.activo) {
+                        <button type="button" (click)="pedirDesactivar(i)" [disabled]="cambiandoActivo() !== null"
+                                class="px-3 py-1.5 rounded-lg text-sm font-bold text-red-600 bg-red-50 hover:bg-red-100 transition disabled:opacity-50">Desactivar</button>
+                      } @else {
+                        <button type="button" (click)="activar(i)" [disabled]="cambiandoActivo() !== null"
+                                class="px-3 py-1.5 rounded-lg text-sm font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition disabled:opacity-50">
+                          {{ cambiandoActivo() === i.id ? 'Activando…' : 'Activar' }}
+                        </button>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          }
+        </table>
+      </div>
+    }
+  </div>
+</div>
+
+<!-- Modal crear / editar -->
+@if (modalAbierto()) {
+  <div class="fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" (click)="cerrarModal()"></div>
+
+    <form [formGroup]="form" (ngSubmit)="guardar()" novalidate role="dialog" aria-modal="true" aria-labelledby="titulo-ingrediente"
+          class="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-100 p-6 max-h-[90vh] overflow-y-auto">
+      <h3 id="titulo-ingrediente" class="text-lg font-bold text-slate-800">{{ editando() ? 'Editar ingrediente' : 'Nuevo ingrediente' }}</h3>
+
+      <div class="mt-5 space-y-4">
+        <div>
+          <label for="nombre" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Nombre</label>
+          <input id="nombre" formControlName="nombre" maxlength="150" placeholder="Ej. Pechuga de pollo"
+                 (input)="errorNombre.set('')"
+                 class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
+                 [ngClass]="(form.controls.nombre.invalid && form.controls.nombre.touched) || errorNombre() ? 'border-red-300' : 'border-slate-200'" />
+          @if (form.controls.nombre.touched && form.controls.nombre.hasError('required')) {
+            <p class="mt-1 text-xs text-red-600">El nombre es obligatorio.</p>
+          } @else if (form.controls.nombre.hasError('maxlength')) {
+            <p class="mt-1 text-xs text-red-600">Máximo 150 caracteres.</p>
+          } @else if (errorNombre()) {
+            <p class="mt-1 text-xs text-red-600">{{ errorNombre() }}</p>
+          }
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="grupo" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Grupo</label>
+            <select id="grupo" formControlName="grupo"
+                    class="block w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition">
+              @for (g of grupos; track g.value) {
+                <option [value]="g.value">{{ g.label }}</option>
+              }
+            </select>
+          </div>
+          <div>
+            <label for="unidad" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Unidad</label>
+            <select id="unidad" formControlName="unidad"
+                    class="block w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition">
+              @for (u of unidades; track u) {
+                <option [value]="u">{{ u }}</option>
+              }
+            </select>
+            <p class="mt-1 text-xs text-slate-400">kg para sólidos, L para líquidos.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <button type="button" (click)="cerrarModal()" [disabled]="guardando()"
+                class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition disabled:opacity-50">
+          Cancelar
+        </button>
+        <button type="submit" [disabled]="guardando()"
+                class="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 transition disabled:opacity-50">
+          {{ guardando() ? 'Guardando…' : (editando() ? 'Guardar cambios' : 'Crear ingrediente') }}
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+<!-- Modal de importación -->
+@if (importAbierto()) {
+  <div class="fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" (click)="cerrarImportar()"></div>
+
+    <div role="dialog" aria-modal="true" aria-labelledby="titulo-importar"
+         class="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-100 p-6 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h3 id="titulo-importar" class="text-lg font-bold text-slate-800">Importar Excel</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Paso {{ resultado() ? 2 : 1 }} de 2 · {{ resultado() ? 'Revisa los cambios' : 'Elige el archivo' }}</p>
+        </div>
+        <button type="button" (click)="cerrarImportar()" [disabled]="revisando() || confirmando()" aria-label="Cerrar"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition disabled:opacity-50">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      @if (!resultado()) {
+        <!-- Paso 1 -->
+        <div class="mt-5 space-y-4">
+          <p class="text-sm text-slate-600">
+            Usa el formato de la hoja <strong>Base de Datos</strong>: columnas GRUPO, INGREDIENTE FINAL y UNIDAD DE MEDIDA.
+            Primero verás un resumen; nada se guarda hasta que confirmes.
+          </p>
+
+          <label for="archivo-excel"
+                 class="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-6 py-8 text-center cursor-pointer transition"
+                 [ngClass]="errorArchivo() ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-slate-50 hover:border-teal-400 hover:bg-teal-50/40'">
+            <span class="text-3xl">📄</span>
+            @if (archivo(); as a) {
+              <span class="text-sm font-bold text-slate-700 break-all">{{ a.name }}</span>
+              <span class="text-xs text-slate-400">{{ tamanoLegible(a.size) }} · clic para cambiar</span>
+            } @else {
+              <span class="text-sm font-bold text-slate-700">Selecciona un archivo .xlsx</span>
+              <span class="text-xs text-slate-400">Máximo 2 MB</span>
+            }
+            <input id="archivo-excel" type="file" accept=".xlsx" class="sr-only" (change)="onArchivo($event)" [disabled]="revisando()" />
+          </label>
+          @if (errorArchivo()) {
+            <p class="text-xs text-red-600">{{ errorArchivo() }}</p>
+          }
+        </div>
+
+        <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+          <button type="button" (click)="cerrarImportar()" [disabled]="revisando()"
+                  class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition disabled:opacity-50">
+            Cancelar
+          </button>
+          <button type="button" (click)="revisarArchivo()" [disabled]="!archivo() || revisando()"
+                  class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 transition disabled:opacity-50">
+            @if (revisando()) {
+              <span class="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin" aria-hidden="true"></span>
+              Revisando…
+            } @else {
+              Revisar archivo
+            }
+          </button>
+        </div>
+      } @else {
+        <!-- Paso 2 -->
+        @if (resultado(); as r) {
+          <div class="mt-5 space-y-4">
+            @if (r.avisos.length > 0) {
+              <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 space-y-2" role="alert">
+                @for (aviso of r.avisos; track $index) {
+                  <div class="flex items-start gap-3 text-sm text-amber-800">
+                    <svg class="h-5 w-5 shrink-0 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                    </svg>
+                    <span>{{ aviso }}</span>
+                  </div>
+                }
+              </div>
+            }
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+                <div class="text-2xl font-extrabold text-emerald-700">{{ r.nuevos.length }}</div>
+                <div class="text-xs font-bold uppercase tracking-wide text-emerald-600">Nuevos</div>
+              </div>
+              <div class="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3">
+                <div class="text-2xl font-extrabold text-indigo-700">{{ r.actualizados.length }}</div>
+                <div class="text-xs font-bold uppercase tracking-wide text-indigo-600">Actualizados</div>
+              </div>
+              <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                <div class="text-2xl font-extrabold text-slate-700">{{ r.sinCambios }}</div>
+                <div class="text-xs font-bold uppercase tracking-wide text-slate-500">Sin cambios</div>
+              </div>
+              <div class="rounded-xl border px-4 py-3"
+                   [ngClass]="r.errores.length ? 'border-red-200 bg-red-50' : 'border-slate-200 bg-slate-50'">
+                <div class="text-2xl font-extrabold" [ngClass]="r.errores.length ? 'text-red-700' : 'text-slate-700'">{{ r.errores.length }}</div>
+                <div class="text-xs font-bold uppercase tracking-wide" [ngClass]="r.errores.length ? 'text-red-600' : 'text-slate-500'">Errores</div>
+              </div>
+            </div>
+
+            <!-- Nuevos -->
+            @if (r.nuevos.length > 0) {
+              <div class="rounded-xl border border-slate-200 overflow-hidden">
+                <button type="button" (click)="toggleSeccion('nuevos')" [attr.aria-expanded]="seccionesAbiertas().nuevos"
+                        class="w-full flex items-center justify-between px-4 py-3 text-sm font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 transition">
+                  <span>Nuevos ({{ r.nuevos.length }})</span>
+                  <span class="text-slate-400 transition-transform" [class.rotate-180]="seccionesAbiertas().nuevos">▾</span>
+                </button>
+                @if (seccionesAbiertas().nuevos) {
+                  <div class="max-h-64 overflow-y-auto">
+                    <table class="w-full text-left text-sm">
+                      <thead class="text-xs text-slate-400 uppercase tracking-wide border-b border-slate-100">
+                        <tr><th class="px-4 py-2">Fila</th><th class="px-4 py-2">Nombre</th><th class="px-4 py-2">Grupo</th><th class="px-4 py-2">Unidad</th></tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100">
+                        @for (n of r.nuevos; track n.fila) {
+                          <tr>
+                            <td class="px-4 py-2 text-slate-400">{{ n.fila }}</td>
+                            <td class="px-4 py-2 font-medium text-slate-700">{{ n.nombre }}</td>
+                            <td class="px-4 py-2 text-slate-600">{{ grupoLabel[n.grupo] }}</td>
+                            <td class="px-4 py-2 text-slate-600">{{ n.unidad }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- Actualizados -->
+            @if (r.actualizados.length > 0) {
+              <div class="rounded-xl border border-slate-200 overflow-hidden">
+                <button type="button" (click)="toggleSeccion('actualizados')" [attr.aria-expanded]="seccionesAbiertas().actualizados"
+                        class="w-full flex items-center justify-between px-4 py-3 text-sm font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 transition">
+                  <span>Actualizados ({{ r.actualizados.length }})</span>
+                  <span class="text-slate-400 transition-transform" [class.rotate-180]="seccionesAbiertas().actualizados">▾</span>
+                </button>
+                @if (seccionesAbiertas().actualizados) {
+                  <div class="max-h-64 overflow-y-auto">
+                    <table class="w-full text-left text-sm">
+                      <thead class="text-xs text-slate-400 uppercase tracking-wide border-b border-slate-100">
+                        <tr><th class="px-4 py-2">Fila</th><th class="px-4 py-2">Nombre</th><th class="px-4 py-2">Cambios</th></tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100">
+                        @for (a of r.actualizados; track a.fila) {
+                          <tr>
+                            <td class="px-4 py-2 text-slate-400 align-top">{{ a.fila }}</td>
+                            <td class="px-4 py-2 font-medium text-slate-700 align-top">{{ a.nombre }}</td>
+                            <td class="px-4 py-2 text-slate-600">
+                              @for (c of a.cambios; track $index) {
+                                <div>{{ c }}</div>
+                              }
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- Errores -->
+            @if (r.errores.length > 0) {
+              <div class="rounded-xl border border-red-200 overflow-hidden">
+                <button type="button" (click)="toggleSeccion('errores')" [attr.aria-expanded]="seccionesAbiertas().errores"
+                        class="w-full flex items-center justify-between px-4 py-3 text-sm font-bold text-red-700 bg-red-50 hover:bg-red-100 transition">
+                  <span>Errores ({{ r.errores.length }}) · estas filas no se importarán</span>
+                  <span class="text-red-400 transition-transform" [class.rotate-180]="seccionesAbiertas().errores">▾</span>
+                </button>
+                @if (seccionesAbiertas().errores) {
+                  <div class="max-h-64 overflow-y-auto">
+                    <table class="w-full text-left text-sm">
+                      <thead class="text-xs text-red-400 uppercase tracking-wide border-b border-red-100">
+                        <tr><th class="px-4 py-2">Fila</th><th class="px-4 py-2">Motivo</th></tr>
+                      </thead>
+                      <tbody class="divide-y divide-red-100">
+                        @for (e of r.errores; track $index) {
+                          <tr class="text-red-700">
+                            <td class="px-4 py-2 align-top">{{ e.fila }}</td>
+                            <td class="px-4 py-2">{{ e.motivo }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              </div>
+            }
+
+            @if (r.nuevos.length === 0 && r.actualizados.length === 0) {
+              <p class="text-sm text-slate-500">No hay ingredientes nuevos ni cambios que importar.</p>
+            }
+          </div>
+
+          <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <button type="button" (click)="reiniciarImportacion()" [disabled]="confirmando()"
+                    class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition disabled:opacity-50">
+              Elegir otro archivo
+            </button>
+            <button type="button" (click)="confirmarImportacion()" [disabled]="!puedeConfirmar()"
+                    class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed">
+              @if (confirmando()) {
+                <span class="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin" aria-hidden="true"></span>
+                Importando…
+              } @else {
+                Confirmar importación
+              }
+            </button>
+          </div>
+        }
+      }
+    </div>
+  </div>
+}
+
+<!-- Confirmación de desactivación -->
+<app-confirm-dialog
+  [abierto]="!!aDesactivar()"
+  titulo="Desactivar ingrediente"
+  textoConfirmar="Sí, desactivar"
+  [procesando]="cambiandoActivo() !== null"
+  (confirmar)="confirmarDesactivar()"
+  (cancelar)="cancelarDesactivar()">
+  @if (aDesactivar(); as d) {
+    <strong class="text-slate-800">{{ d.nombre }}</strong> dejará de aparecer para los estudiantes. Las fichas ya entregadas no cambian.
+  }
+</app-confirm-dialog>

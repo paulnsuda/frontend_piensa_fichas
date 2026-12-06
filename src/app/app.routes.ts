@@ -50,6 +50,12 @@ export const routes: Routes = [
         title: 'Ingredientes'
       },
       {
+        path: 'catalogo',
+        loadComponent: () => import('./pages/catalogo/catalogo.component').then(m => m.CatalogoComponent),
+        canActivate: [roleGuard('profesor')],
+        title: 'Catálogo de ingredientes'
+      },
+      {
         path: 'recetas',
         loadComponent: () => import('./pages/recetas/recetas.component').then(m => m.RecetasComponent),
         title: 'Crear Receta'
