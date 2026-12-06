@@ -4,7 +4,7 @@
   <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
     <div>
       <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight">Usuarios</h1>
-      <p class="text-sm text-slate-500 mt-1">Consulta las cuentas registradas y asigna el rol de cada persona.</p>
+      <p class="text-sm text-slate-500 mt-1">Consulta las cuentas registradas, asigna el rol de cada persona y el curso de los estudiantes.</p>
     </div>
     <div class="flex flex-wrap gap-2 text-xs font-bold">
       <span *ngFor="let r of roles" class="px-2.5 py-1 rounded-full border" [ngClass]="rolBadge[r]">
@@ -44,9 +44,9 @@
           <tr>
             <th class="px-6 py-4">Usuario</th>
             <th class="px-6 py-4 hidden md:table-cell">Correo</th>
-            <th class="px-6 py-4">Rol actual</th>
-            <th class="px-6 py-4 hidden lg:table-cell">Registro</th>
-            <th class="px-6 py-4">Cambiar rol</th>
+            <th class="px-6 py-4">Rol</th>
+            <th class="px-6 py-4">Curso</th>
+            <th class="px-6 py-4 hidden xl:table-cell">Registro</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
@@ -71,17 +71,30 @@
             </td>
             <td class="px-6 py-4 text-sm text-slate-500 hidden md:table-cell">{{ u.email }}</td>
             <td class="px-6 py-4">
-              <span class="text-xs font-bold px-2.5 py-1 rounded-full border whitespace-nowrap" [ngClass]="rolBadge[u.rol]">
-                {{ rolLabel[u.rol] }}
-              </span>
+              <div class="flex flex-col gap-1.5 items-start">
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full border whitespace-nowrap" [ngClass]="rolBadge[u.rol]">
+                  {{ rolLabel[u.rol] }}
+                </span>
+                <select #selRol (change)="pedirCambioRol(u, selRol)" [attr.aria-label]="'Cambiar rol de ' + u.nombre"
+                        class="py-1.5 px-2 border border-slate-200 rounded-lg text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition">
+                  <option *ngFor="let r of roles" [value]="r" [selected]="r === u.rol">{{ rolLabel[r] }}</option>
+                </select>
+              </div>
             </td>
-            <td class="px-6 py-4 text-sm text-slate-500 hidden lg:table-cell">{{ u.createdAt | date:'dd MMM, yyyy' }}</td>
             <td class="px-6 py-4">
-              <select #sel (change)="pedirCambio(u, sel)" [attr.aria-label]="'Cambiar rol de ' + u.nombre"
-                      class="py-2 px-3 border border-slate-200 rounded-lg text-sm text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition">
-                <option *ngFor="let r of roles" [value]="r" [selected]="r === u.rol">{{ rolLabel[r] }}</option>
-              </select>
+              <ng-container *ngIf="u.rol === 'estudiante'; else noAplica">
+                <select #selCurso (change)="pedirCambioCurso(u, selCurso)" [attr.aria-label]="'Cambiar curso de ' + u.nombre"
+                        class="max-w-[16rem] py-1.5 px-2 border rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
+                        [ngClass]="cursoIdDe(u) === null ? 'border-amber-300 text-amber-700' : 'border-slate-200 text-slate-700'">
+                  <option value="" [selected]="cursoIdDe(u) === null">Sin curso</option>
+                  <option *ngFor="let c of cursosPara(u)" [value]="c.id" [selected]="c.id === cursoIdDe(u)">
+                    {{ etiquetaCurso(c) }}{{ c.activo ? '' : ' — inactivo' }}
+                  </option>
+                </select>
+              </ng-container>
+              <ng-template #noAplica><span class="text-sm text-slate-300">—</span></ng-template>
             </td>
+            <td class="px-6 py-4 text-sm text-slate-500 hidden xl:table-cell">{{ u.createdAt | date:'dd MMM, yyyy' }}</td>
           </tr>
 
           <tr *ngIf="cargando && usuarios.length === 0">
@@ -102,27 +115,30 @@
   </div>
 </div>
 
-<!-- Confirmación de cambio de rol -->
+<!-- Confirmación de cambio de rol o de curso -->
 <app-confirm-dialog
   [abierto]="!!pendiente"
-  titulo="Cambiar rol"
-  textoConfirmar="Sí, cambiar rol"
+  [titulo]="pendiente?.tipo === 'curso' ? 'Cambiar curso' : 'Cambiar rol'"
+  [textoConfirmar]="pendiente?.tipo === 'curso' ? 'Sí, cambiar curso' : 'Sí, cambiar rol'"
   [procesando]="guardando"
   (confirmar)="confirmarCambio()"
   (cancelar)="cancelarCambio()">
-  <ng-container *ngIf="pendiente">
-    ¿Cambiar el rol de <strong class="text-slate-800">{{ pendiente.usuario.nombre }}</strong>
-    de <strong>{{ rolLabel[pendiente.usuario.rol] }}</strong>
-    a <strong>{{ rolLabel[pendiente.nuevoRol] }}</strong>?
-    <span *ngIf="pendiente.usuario.id === miId && pendiente.usuario.rol === 'admin'" class="block mt-2 text-amber-700">
-      Estás modificando tu propia cuenta de administrador.
-    </span>
+  <ng-container *ngIf="pendiente as p">
+    <ng-container *ngIf="p.tipo === 'rol'">
+      ¿Cambiar el rol de <strong class="text-slate-800">{{ p.usuario.nombre }}</strong>
+      de <strong>{{ rolLabel[p.usuario.rol] }}</strong>
+      a <strong>{{ rolLabel[p.nuevoRol] }}</strong>?
+      <span *ngIf="p.usuario.id === miId && p.usuario.rol === 'admin'" class="block mt-2 text-amber-700">
+        Estás modificando tu propia cuenta de administrador.
+      </span>
+    </ng-container>
+    <ng-container *ngIf="p.tipo === 'curso'">
+      ¿Mover a <strong class="text-slate-800">{{ p.usuario.nombre }}</strong>
+      de <strong>{{ p.usuario.curso ? etiquetaCurso(p.usuario.curso) : 'sin curso' }}</strong>
+      a <strong>{{ p.nuevoCurso ? etiquetaCurso(p.nuevoCurso) : 'sin curso' }}</strong>?
+      <span *ngIf="!p.nuevoCurso" class="block mt-2 text-amber-700">
+        El estudiante tendrá que elegir un curso la próxima vez que ingrese.
+      </span>
+    </ng-container>
   </ng-container>
 </app-confirm-dialog>
-
-<!-- Toast -->
-<div *ngIf="toast" role="status"
-     class="fixed bottom-6 right-6 left-6 sm:left-auto z-[110] max-w-sm px-4 py-3 rounded-xl shadow-lg text-sm font-medium border"
-     [ngClass]="toast.tipo === 'ok' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200'">
-  {{ toast.texto }}
-</div>

@@ -1,8 +1,13 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
-import { AuthService, Rol } from '../guards/auth.service';
+import { AuthService } from '../guards/auth.service';
 import { ROL_BADGE, ROL_LABEL } from '../shared/roles';
+
+interface EnlaceMenu {
+  ruta: string;
+  texto: string;
+}
 
 @Component({
   selector: 'app-layout',
@@ -10,31 +15,53 @@ import { ROL_BADGE, ROL_LABEL } from '../shared/roles';
   imports: [CommonModule, RouterModule],
   templateUrl: './layout.component.html'
 })
-export class LayoutComponent implements OnInit {
-  private authService = inject(AuthService);
+export class LayoutComponent {
+  private auth = inject(AuthService);
 
-  rol: Rol | null = null;
-  nombre = '';
-  esAdmin = false;
   menuAbierto = false;
 
-  ngOnInit() {
-    this.rol = this.authService.getUserRole();
-    this.nombre = this.authService.getNombre();
-    this.esAdmin = this.authService.isAdmin();
-  }
+  // Todo sale del signal del usuario (/auth/me), no del JWT.
+  readonly rol = this.auth.rol;
+  readonly nombre = this.auth.nombre;
 
-  /** Texto legible del rol para el badge. */
-  get rolLabel(): string {
-    return this.rol ? (ROL_LABEL[this.rol] ?? this.rol) : '';
-  }
+  readonly rolLabel = computed(() => {
+    const r = this.rol();
+    return r ? ROL_LABEL[r] : '';
+  });
 
-  /** Colores del badge según el rol. */
-  get rolClass(): string {
-    return this.rol ? (ROL_BADGE[this.rol] ?? 'bg-slate-100 text-slate-700 border-slate-200') : '';
-  }
+  readonly rolClass = computed(() => {
+    const r = this.rol();
+    return r ? ROL_BADGE[r] : '';
+  });
+
+  /** Curso del estudiante, p. ej. "Gastronomía I · A". */
+  readonly cursoTexto = computed(() => {
+    const c = this.auth.esEstudiante() ? this.auth.curso() : null;
+    return c ? `${c.nombre} · ${c.paralelo}` : '';
+  });
+
+  readonly cursoTitulo = computed(() => {
+    const c = this.auth.curso();
+    return c ? `${c.nombre} · Paralelo ${c.paralelo} · ${c.periodo}` : '';
+  });
+
+  readonly enlaces = computed<EnlaceMenu[]>(() => {
+    const lista: EnlaceMenu[] = [
+      { ruta: '/home', texto: 'Inicio' },
+      { ruta: '/ingredientes', texto: 'Ingredientes' },
+      { ruta: '/listar-recetas', texto: 'Fichas' },
+    ];
+    if (this.auth.esProfesor()) {
+      lista.push({ ruta: '/mis-cursos', texto: 'Mis cursos' });
+    }
+    if (this.auth.esAdmin()) {
+      lista.push({ ruta: '/admin/cursos', texto: 'Cursos' });
+      lista.push({ ruta: '/admin/usuarios', texto: 'Usuarios' });
+    }
+    return lista;
+  });
 
   logout() {
-    this.authService.logout();
+    this.auth.logout();
   }
 }

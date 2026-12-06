@@ -1,19 +1,19 @@
 import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, debounceTime, distinctUntilChanged, switchMap, tap, catchError, of } from 'rxjs';
 
 import { UsuariosService, Usuario } from '../../../services/usuarios.service';
+import { CursosService, Curso } from '../../../services/cursos.service';
 import { AuthService, Rol } from '../../../guards/auth.service';
 import { ConfirmDialogComponent } from '../../../shared/confirm-dialog/confirm-dialog.component';
+import { ToastService } from '../../../shared/toast/toast.service';
 import { ROLES, ROL_BADGE, ROL_LABEL } from '../../../shared/roles';
 
-interface CambioPendiente {
-  usuario: Usuario;
-  nuevoRol: Rol;
-}
+type CambioPendiente =
+  | { tipo: 'rol'; usuario: Usuario; nuevoRol: Rol }
+  | { tipo: 'curso'; usuario: Usuario; nuevoCurso: Curso | null };
 
 @Component({
   selector: 'app-usuarios',
@@ -23,15 +23,18 @@ interface CambioPendiente {
 })
 export class UsuariosComponent implements OnInit {
   private usuariosService = inject(UsuariosService);
+  private cursosService = inject(CursosService);
   private auth = inject(AuthService);
+  private toast = inject(ToastService);
   private destroyRef = inject(DestroyRef);
 
   readonly roles = ROLES;
   readonly rolLabel = ROL_LABEL;
   readonly rolBadge = ROL_BADGE;
-  readonly miId = Number(this.auth.getUserId());
+  readonly miId = this.auth.getUserId();
 
   usuarios: Usuario[] = [];
+  cursos: Curso[] = [];
   busqueda = '';
   filtroRol: Rol | '' = '';
   cargando = false;
@@ -39,9 +42,6 @@ export class UsuariosComponent implements OnInit {
 
   pendiente: CambioPendiente | null = null;
   guardando = false;
-
-  toast: { tipo: 'ok' | 'error'; texto: string } | null = null;
-  private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   private filtros$ = new Subject<{ q: string; rol: Rol | '' }>();
 
@@ -62,6 +62,11 @@ export class UsuariosComponent implements OnInit {
       this.cargando = false;
     });
 
+    this.cursosService.listar().subscribe({
+      next: lista => this.cursos = lista,
+      error: () => this.toast.error('No se pudo cargar la lista de cursos.'),
+    });
+
     this.recargar();
   }
 
@@ -75,12 +80,37 @@ export class UsuariosComponent implements OnInit {
     this.recargar();
   }
 
-  /** El select no cambia el rol de inmediato: se revierte y se pide confirmación. */
-  pedirCambio(usuario: Usuario, select: HTMLSelectElement): void {
+  /** Id del curso del usuario (el listado trae la relación `curso` y/o `cursoId`). */
+  cursoIdDe(u: Usuario): number | null {
+    return u.curso?.id ?? u.cursoId ?? null;
+  }
+
+  /** Cursos que se pueden elegir para un estudiante: activos + el actual (aunque esté inactivo). */
+  cursosPara(u: Usuario): Curso[] {
+    const actual = this.cursoIdDe(u);
+    return this.cursos.filter(c => c.activo || c.id === actual);
+  }
+
+  etiquetaCurso(c: { nombre: string; paralelo: string; periodo: string }): string {
+    return `${c.nombre} · ${c.paralelo} (${c.periodo})`;
+  }
+
+  /** Los select no aplican el cambio de inmediato: se revierten y se pide confirmación. */
+  pedirCambioRol(usuario: Usuario, select: HTMLSelectElement): void {
     const nuevoRol = select.value as Rol;
     select.value = usuario.rol;
     if (nuevoRol === usuario.rol) { return; }
-    this.pendiente = { usuario, nuevoRol };
+    this.pendiente = { tipo: 'rol', usuario, nuevoRol };
+  }
+
+  pedirCambioCurso(usuario: Usuario, select: HTMLSelectElement): void {
+    const valor = select.value;
+    const actual = this.cursoIdDe(usuario);
+    select.value = actual === null ? '' : String(actual);
+    const nuevoId = valor === '' ? null : Number(valor);
+    if (nuevoId === actual) { return; }
+    const nuevoCurso = nuevoId === null ? null : this.cursos.find(c => c.id === nuevoId) ?? null;
+    this.pendiente = { tipo: 'curso', usuario, nuevoCurso };
   }
 
   cancelarCambio(): void {
@@ -89,26 +119,42 @@ export class UsuariosComponent implements OnInit {
   }
 
   confirmarCambio(): void {
-    if (!this.pendiente) { return; }
-    const { usuario, nuevoRol } = this.pendiente;
+    const p = this.pendiente;
+    if (!p) { return; }
     this.guardando = true;
 
-    this.usuariosService.cambiarRol(usuario.id, nuevoRol).subscribe({
+    const peticion = p.tipo === 'rol'
+      ? this.usuariosService.cambiarRol(p.usuario.id, p.nuevoRol)
+      : this.usuariosService.cambiarCurso(p.usuario.id, p.nuevoCurso?.id ?? null);
+
+    peticion.subscribe({
       next: (actualizado) => {
         this.guardando = false;
         this.pendiente = null;
-        usuario.rol = actualizado?.rol ?? nuevoRol;
-        // Con filtro por rol activo, el usuario que ya no coincide sale de la lista.
-        if (this.filtroRol && usuario.rol !== this.filtroRol) {
-          this.usuarios = this.usuarios.filter(u => u.id !== usuario.id);
+        const u = p.usuario;
+
+        if (p.tipo === 'rol') {
+          u.rol = actualizado?.rol ?? p.nuevoRol;
+          this.toast.ok(`${u.nombre} ahora es ${this.rolLabel[u.rol]}.`);
+          if (u.id === this.miId) { this.auth.cargarUsuario().subscribe(); }
+        } else {
+          u.curso = actualizado?.curso ?? p.nuevoCurso;
+          u.cursoId = u.curso?.id ?? null;
+          this.ajustarContadores();
+          this.toast.ok(u.curso
+            ? `${u.nombre} ahora está en ${this.etiquetaCurso(u.curso)}.`
+            : `${u.nombre} quedó sin curso.`);
         }
-        this.mostrarToast('ok', `${usuario.nombre} ahora es ${this.rolLabel[usuario.rol]}.`);
+
+        // Con filtro por rol activo, el usuario que ya no coincide sale de la lista.
+        if (this.filtroRol && u.rol !== this.filtroRol) {
+          this.usuarios = this.usuarios.filter(x => x.id !== u.id);
+        }
       },
-      error: (err: HttpErrorResponse) => {
+      error: (err) => {
         this.guardando = false;
         this.pendiente = null;
-        const msg = err.error?.message;
-        this.mostrarToast('error', (Array.isArray(msg) ? msg.join(', ') : msg) || 'No se pudo cambiar el rol.');
+        this.toast.errorHttp(err, p.tipo === 'rol' ? 'No se pudo cambiar el rol.' : 'No se pudo cambiar el curso.');
       },
     });
   }
@@ -121,9 +167,8 @@ export class UsuariosComponent implements OnInit {
     return (nombre || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
   }
 
-  private mostrarToast(tipo: 'ok' | 'error', texto: string): void {
-    this.toast = { tipo, texto };
-    if (this.toastTimer) { clearTimeout(this.toastTimer); }
-    this.toastTimer = setTimeout(() => this.toast = null, 4000);
+  /** Recarga los cursos para que el n.º de estudiantes quede al día. */
+  private ajustarContadores(): void {
+    this.cursosService.listar().subscribe({ next: lista => this.cursos = lista, error: () => {} });
   }
 }

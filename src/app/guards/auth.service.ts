@@ -1,51 +1,128 @@
-import { Injectable } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { tap, Observable } from 'rxjs';
+import { Observable, catchError, finalize, map, of, shareReplay, switchMap, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export type Rol = 'admin' | 'profesor' | 'estudiante';
 
-export interface UsuarioSesion {
+export interface CursoResumen {
+  id: number;
+  nombre: string;
+  paralelo: string;
+  periodo: string;
+}
+
+/** Usuario de la sesión, tal como lo devuelve GET /auth/me. */
+export interface UsuarioActual {
   id: number;
   email: string;
   nombre: string;
-  fotoUrl?: string | null;
+  fotoUrl: string | null;
   rol: Rol;
+  createdAt?: string;
+  curso: CursoResumen | null;
 }
 
 export interface LoginResponse {
   access_token: string;
-  user: UsuarioSesion;
+  user: UsuarioActual;
 }
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
 
   private readonly TOKEN_KEY = 'token';
-  private readonly USER_KEY = 'usuario';
   private readonly BASE = environment.apiUrl;
 
+  /**
+   * Fuente de verdad del usuario (nombre, rol, curso). El JWT solo indica si hay sesión;
+   * rol y curso salen siempre de /auth/me para reflejar los cambios que haga el admin.
+   */
+  private readonly _usuario = signal<UsuarioActual | null>(null);
+  readonly usuario = this._usuario.asReadonly();
+  readonly rol = computed<Rol | null>(() => this._usuario()?.rol ?? null);
+  readonly nombre = computed(() => this._usuario()?.nombre ?? '');
+  readonly curso = computed(() => this._usuario()?.curso ?? null);
+  readonly esAdmin = computed(() => this.rol() === 'admin');
+  readonly esProfesor = computed(() => this.rol() === 'profesor');
+  readonly esEstudiante = computed(() => this.rol() === 'estudiante');
+  /** Estudiante que aún no eligió curso: debe pasar por /elegir-curso. */
+  readonly necesitaCurso = computed(() => this.esEstudiante() && !this.curso());
+
+  private meEnCurso$: Observable<UsuarioActual | null> | null = null;
+
   constructor(private http: HttpClient,
-              private router: Router) {}
+              private router: Router) {
+    localStorage.removeItem('usuario'); // copia local de la Fase 2, ya no se usa
+  }
 
   /* --------------- end-points --------------- */
 
-  /** Envía el ID token de Google al backend y guarda el JWT propio de la app. */
-  loginConGoogle(credential: string): Observable<LoginResponse> {
+  /** Envía el ID token de Google, guarda el JWT y carga el usuario con /auth/me. */
+  loginConGoogle(credential: string): Observable<UsuarioActual | null> {
+    return this.iniciarSesion('/auth/google', { credential });
+  }
+
+  /** SOLO desarrollo local: requiere DEV_LOGIN en el backend. */
+  devLogin(email: string, rol?: string, nombre?: string): Observable<UsuarioActual | null> {
+    return this.iniciarSesion('/auth/dev-login', { email, rol, nombre });
+  }
+
+  /** Flujo común de todo login: pide el JWT, lo guarda y carga el usuario. */
+  private iniciarSesion(ruta: string, body: object): Observable<UsuarioActual | null> {
     return this.http
-      .post<LoginResponse>(`${this.BASE}/auth/google`, { credential })
-      .pipe(tap(res => this.guardarSesion(res)));
+      .post<LoginResponse>(`${this.BASE}${ruta}`, body)
+      .pipe(
+        tap(res => localStorage.setItem(this.TOKEN_KEY, res.access_token)),
+        switchMap(() => this.cargarUsuario()),
+      );
+  }
+
+  /**
+   * GET /auth/me → actualiza el signal. Comparte la petición si ya hay una en curso.
+   * Si falla devuelve null (un 401 cierra la sesión desde el interceptor).
+   */
+  cargarUsuario(): Observable<UsuarioActual | null> {
+    if (!this.isLoggedIn()) {
+      this._usuario.set(null);
+      return of(null);
+    }
+    if (!this.meEnCurso$) {
+      this.meEnCurso$ = this.http.get<UsuarioActual>(`${this.BASE}/auth/me`).pipe(
+        tap(u => this._usuario.set(u)),
+        catchError(() => of(null)),
+        finalize(() => this.meEnCurso$ = null),
+        shareReplay(1),
+      );
+    }
+    return this.meEnCurso$;
+  }
+
+  /** Devuelve el usuario ya cargado o lo carga (lo usan los guards). */
+  asegurarUsuario(): Observable<UsuarioActual | null> {
+    const actual = this._usuario();
+    return actual && this.isLoggedIn() ? of(actual) : this.cargarUsuario();
+  }
+
+  /** Para guards: true si hay sesión y el usuario está cargado. */
+  sesionLista(): Observable<boolean> {
+    return this.asegurarUsuario().pipe(map(u => !!u));
   }
 
   /* --------------- sesión --------------- */
   logout(): void {
+    this.limpiarSesion();
+    this.router.navigateByUrl('/login');
+  }
+
+  /** Borra token y usuario sin navegar (lo usan los guards, que devuelven su propio UrlTree). */
+  limpiarSesion(): void {
     localStorage.removeItem(this.TOKEN_KEY);
-    localStorage.removeItem(this.USER_KEY);
+    this._usuario.set(null);
     if (typeof google !== 'undefined' && google.accounts?.id) {
       google.accounts.id.disableAutoSelect();
     }
-    this.router.navigateByUrl('/login');
   }
 
   /* --------------- getters utils --------------- */
@@ -57,55 +134,37 @@ export class AuthService {
     return localStorage.getItem(this.TOKEN_KEY);
   }
 
+  /** Solo verifica que exista un JWT vigente. */
   isLoggedIn(): boolean {
     const t = this.token;
     return !!t && this.isTokenValid(t);
   }
 
   getUserRole(): Rol | null {
-    const payload = this.getValidPayload();
-    const rol = payload?.rol ?? payload?.role ?? this.getUsuarioGuardado()?.rol ?? null;
-    return rol ? (String(rol).toLowerCase() as Rol) : null;
+    return this.rol();
   }
 
-  getUserId(): number | string | null {
-    const payload = this.getValidPayload();
-    return payload?.sub ?? payload?.id ?? payload?.userId ?? null;
+  getUserId(): number | null {
+    return this._usuario()?.id ?? null;
   }
 
   getNombre(): string {
-    if (!this.isLoggedIn()) { return ''; }
-    const payload = this.getValidPayload();
-    const user = this.getUsuarioGuardado();
-    return payload?.nombre ?? payload?.name ?? user?.nombre ?? payload?.email ?? user?.email ?? '';
+    return this.nombre();
   }
 
   isAdmin(): boolean {
-    return this.getUserRole() === 'admin';
+    return this.esAdmin();
   }
 
   isProfesor(): boolean {
-    return this.getUserRole() === 'profesor';
+    return this.esProfesor();
   }
 
   isEstudiante(): boolean {
-    return this.getUserRole() === 'estudiante';
+    return this.esEstudiante();
   }
 
   /* --------------- privados --------------- */
-  private guardarSesion(res: LoginResponse): void {
-    localStorage.setItem(this.TOKEN_KEY, res.access_token);
-    if (res.user) {
-      localStorage.setItem(this.USER_KEY, JSON.stringify(res.user));
-    }
-  }
-
-  private getUsuarioGuardado(): UsuarioSesion | null {
-    try {
-      const raw = localStorage.getItem(this.USER_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch { return null; }
-  }
 
   /** Decodifica el payload de un JWT (base64url -> base64 -> JSON). */
   private decodePayload(token: string): any | null {
@@ -115,18 +174,8 @@ export class AuthService {
       let base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
       const pad = base64.length % 4;
       if (pad) { base64 += '='.repeat(4 - pad); }
-      // Soporta caracteres UTF-8 en el payload
-      const json = decodeURIComponent(
-        atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('')
-      );
-      return JSON.parse(json);
+      return JSON.parse(atob(base64));
     } catch { return null; }
-  }
-
-  private getValidPayload(): any | null {
-    const t = this.token;
-    if (!t || !this.isTokenValid(t)) { return null; }
-    return this.decodePayload(t);
   }
 
   private isTokenValid(token: string): boolean {

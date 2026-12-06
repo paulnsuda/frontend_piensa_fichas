@@ -1,0 +1,175 @@
+<div class="space-y-6">
+
+  <!-- Encabezado -->
+  <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight">Cursos</h1>
+      <p class="text-sm text-slate-500 mt-1">Crea los cursos de cada período y asigna su profesor.</p>
+    </div>
+    <button type="button" (click)="nuevo()"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-md shadow-teal-500/20 transition">
+      <span class="text-lg leading-none">+</span> Nuevo curso
+    </button>
+  </div>
+
+  <!-- Tabla -->
+  <div class="bg-white rounded-3xl shadow-lg shadow-slate-200 overflow-hidden border border-slate-100">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left">
+        <thead class="bg-slate-50 text-slate-400 text-xs font-bold uppercase tracking-wider border-b border-slate-200">
+          <tr>
+            <th class="px-6 py-4">Curso</th>
+            <th class="px-6 py-4">Paralelo</th>
+            <th class="px-6 py-4">Período</th>
+            <th class="px-6 py-4">Profesor</th>
+            <th class="px-6 py-4 text-center">Estudiantes</th>
+            <th class="px-6 py-4">Estado</th>
+            <th class="px-6 py-4 text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr *ngFor="let c of cursos" class="hover:bg-slate-50/70 transition-colors">
+            <td class="px-6 py-4 font-bold text-slate-700">{{ c.nombre }}</td>
+            <td class="px-6 py-4 text-sm text-slate-600">{{ c.paralelo }}</td>
+            <td class="px-6 py-4 text-sm text-slate-600 whitespace-nowrap">{{ c.periodo }}</td>
+            <td class="px-6 py-4 text-sm">
+              <div *ngIf="c.profesor; else sinProfesor" class="min-w-0">
+                <div class="text-slate-700 font-medium truncate">{{ c.profesor.nombre }}</div>
+                <div class="text-xs text-slate-400 truncate">{{ c.profesor.email }}</div>
+              </div>
+              <ng-template #sinProfesor><span class="text-slate-300">—</span></ng-template>
+            </td>
+            <td class="px-6 py-4 text-center">
+              <span class="inline-flex min-w-[2rem] justify-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-sm font-bold">
+                {{ c.totalEstudiantes }}
+              </span>
+            </td>
+            <td class="px-6 py-4">
+              <span class="text-xs font-bold px-2.5 py-1 rounded-full border whitespace-nowrap"
+                    [ngClass]="c.activo ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'">
+                {{ c.activo ? 'Activo' : 'Inactivo' }}
+              </span>
+            </td>
+            <td class="px-6 py-4">
+              <div class="flex justify-end gap-2">
+                <button type="button" (click)="editar(c)"
+                        class="px-3 py-1.5 rounded-lg text-sm font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition">Editar</button>
+                <button type="button" (click)="pedirEliminar(c)"
+                        class="px-3 py-1.5 rounded-lg text-sm font-bold text-red-600 bg-red-50 hover:bg-red-100 transition">Eliminar</button>
+              </div>
+            </td>
+          </tr>
+
+          <tr *ngIf="cargando && cursos.length === 0">
+            <td colspan="7" class="px-8 py-12 text-center text-slate-400">Cargando cursos…</td>
+          </tr>
+
+          <tr *ngIf="!cargando && cursos.length === 0">
+            <td colspan="7" class="px-8 py-12 text-center">
+              <div class="flex flex-col items-center justify-center text-slate-400">
+                <span class="text-4xl mb-2 opacity-50">🎓</span>
+                <p>{{ errorCarga || 'Aún no hay cursos. Crea el primero con "Nuevo curso".' }}</p>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal crear / editar -->
+<div *ngIf="modalAbierto" class="fixed inset-0 z-[100] flex items-center justify-center p-4">
+  <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" (click)="cerrarModal()"></div>
+
+  <form #f="ngForm" (ngSubmit)="guardar(f)" novalidate role="dialog" aria-modal="true" aria-labelledby="titulo-curso"
+        class="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-100 p-6 max-h-[90vh] overflow-y-auto">
+    <h3 id="titulo-curso" class="text-lg font-bold text-slate-800">{{ editando ? 'Editar curso' : 'Nuevo curso' }}</h3>
+
+    <div class="mt-5 space-y-4">
+      <div>
+        <label for="nombre" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Nombre</label>
+        <input id="nombre" name="nombre" [(ngModel)]="form.nombre" #nombre="ngModel" required maxlength="150"
+               placeholder="Ej. Cocina Ecuatoriana"
+               class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
+               [ngClass]="nombre.invalid && nombre.touched ? 'border-red-300' : 'border-slate-200'" />
+        <p *ngIf="nombre.invalid && nombre.touched" class="mt-1 text-xs text-red-600">El nombre es obligatorio.</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label for="paralelo" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Paralelo</label>
+          <input id="paralelo" name="paralelo" [(ngModel)]="form.paralelo" #paralelo="ngModel" required maxlength="20"
+                 placeholder="Ej. A"
+                 class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
+                 [ngClass]="paralelo.invalid && paralelo.touched ? 'border-red-300' : 'border-slate-200'" />
+          <p *ngIf="paralelo.invalid && paralelo.touched" class="mt-1 text-xs text-red-600">El paralelo es obligatorio.</p>
+        </div>
+        <div>
+          <label for="periodo" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Período</label>
+          <input id="periodo" name="periodo" [(ngModel)]="form.periodo" #periodo="ngModel" required [pattern]="patronPeriodo"
+                 placeholder="Ej. 2026-2"
+                 class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
+                 [ngClass]="periodo.invalid && periodo.touched ? 'border-red-300' : 'border-slate-200'" />
+          <p *ngIf="periodo.invalid && periodo.touched" class="mt-1 text-xs text-red-600">Usa el formato AAAA-N (ej. 2026-2).</p>
+        </div>
+      </div>
+
+      <div>
+        <label for="profesor" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Profesor</label>
+        <select id="profesor" name="profesorId" [(ngModel)]="form.profesorId" #profesor="ngModel" required
+                class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
+                [ngClass]="profesor.invalid && profesor.touched ? 'border-red-300' : 'border-slate-200'">
+          <option [ngValue]="null" disabled>Selecciona un profesor</option>
+          <option *ngFor="let p of opcionesProfesor" [ngValue]="p.id">{{ p.nombre }} — {{ p.email }}</option>
+        </select>
+        <p *ngIf="profesor.invalid && profesor.touched" class="mt-1 text-xs text-red-600">Selecciona el profesor del curso.</p>
+        <p *ngIf="opcionesProfesor.length === 0" class="mt-1 text-xs text-amber-700">
+          No hay usuarios con rol Profesor. Asígnalo primero en Usuarios.
+        </p>
+      </div>
+
+      <!-- Interruptor activo -->
+      <div class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+        <div>
+          <div class="text-sm font-bold text-slate-700">Curso activo</div>
+          <div class="text-xs text-slate-500">Solo los cursos activos aparecen para que los estudiantes se inscriban.</div>
+        </div>
+        <button type="button" role="switch" [attr.aria-checked]="form.activo" (click)="form.activo = !form.activo"
+                aria-label="Curso activo"
+                class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2"
+                [ngClass]="form.activo ? 'bg-teal-600' : 'bg-slate-300'">
+          <span class="inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform"
+                [ngClass]="form.activo ? 'translate-x-5' : 'translate-x-0.5'"></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+      <button type="button" (click)="cerrarModal()" [disabled]="guardando"
+              class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition disabled:opacity-50">
+        Cancelar
+      </button>
+      <button type="submit" [disabled]="guardando"
+              class="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 transition disabled:opacity-50">
+        {{ guardando ? 'Guardando…' : (editando ? 'Guardar cambios' : 'Crear curso') }}
+      </button>
+    </div>
+  </form>
+</div>
+
+<!-- Confirmación de eliminación -->
+<app-confirm-dialog
+  [abierto]="!!aEliminar"
+  titulo="Eliminar curso"
+  textoConfirmar="Sí, eliminar"
+  [procesando]="eliminando"
+  (confirmar)="confirmarEliminar()"
+  (cancelar)="cancelarEliminar()">
+  <ng-container *ngIf="aEliminar as c">
+    ¿Eliminar el curso <strong class="text-slate-800">{{ c.nombre }} · {{ c.paralelo }} ({{ c.periodo }})</strong>?
+    <span *ngIf="c.totalEstudiantes > 0" class="block mt-2 text-amber-700">
+      Tiene {{ c.totalEstudiantes }} estudiante(s) inscrito(s): no se borrará, se marcará como inactivo.
+    </span>
+  </ng-container>
+</app-confirm-dialog>

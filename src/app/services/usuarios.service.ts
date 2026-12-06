@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Rol } from '../guards/auth.service';
+import { CursoResumen, Rol } from '../guards/auth.service';
 
 export interface Usuario {
   id: number;
@@ -11,6 +11,8 @@ export interface Usuario {
   fotoUrl: string | null;
   rol: Rol;
   createdAt: string;
+  cursoId?: number | null;
+  curso?: CursoResumen | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -29,5 +31,10 @@ export class UsuariosService {
   /** PATCH /usuarios/:id/rol (solo admin). */
   cambiarRol(id: number, rol: Rol): Observable<Usuario> {
     return this.http.patch<Usuario>(`${this.apiUrl}/${id}/rol`, { rol });
+  }
+
+  /** PATCH /usuarios/:id/curso (solo admin). null quita el curso. */
+  cambiarCurso(id: number, cursoId: number | null): Observable<Usuario> {
+    return this.http.patch<Usuario>(`${this.apiUrl}/${id}/curso`, { cursoId });
   }
 }

@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
 import { roleGuard } from './guards/role.guard';
+import { cursoGuard, sinCursoGuard } from './guards/curso.guard';
 
 export const routes: Routes = [
   // ======================================
@@ -16,6 +17,13 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/unauthorized/unauthorized.component').then(m => m.UnauthorizedComponent),
     title: 'Acceso denegado'
   },
+  {
+    // Estudiante sin curso: elige uno antes de usar la app (fuera del layout).
+    path: 'elegir-curso',
+    loadComponent: () => import('./pages/elegir-curso/elegir-curso.component').then(m => m.ElegirCursoComponent),
+    canActivate: [authGuard, sinCursoGuard],
+    title: 'Elegir curso'
+  },
 
   // ======================================
   // RUTAS PROTEGIDAS (LAYOUT PRINCIPAL)
@@ -23,7 +31,8 @@ export const routes: Routes = [
   {
     path: '',
     loadComponent: () => import('./layout/layout.component').then(m => m.LayoutComponent),
-    canActivate: [authGuard], // Protege todas las rutas hijas.
+    canActivate: [authGuard],        // Exige sesión.
+    canActivateChild: [cursoGuard],  // Estudiante sin curso → /elegir-curso (en cada navegación).
     children: [
       {
         path: '',
@@ -65,6 +74,24 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/admin/usuarios/usuarios.component').then(m => m.UsuariosComponent),
         canActivate: [roleGuard('admin')],
         title: 'Usuarios'
+      },
+      {
+        path: 'admin/cursos',
+        loadComponent: () => import('./pages/admin/cursos/cursos.component').then(m => m.CursosComponent),
+        canActivate: [roleGuard('admin')],
+        title: 'Cursos'
+      },
+      {
+        path: 'mis-cursos',
+        loadComponent: () => import('./pages/mis-cursos/mis-cursos.component').then(m => m.MisCursosComponent),
+        canActivate: [roleGuard('profesor')],
+        title: 'Mis cursos'
+      },
+      {
+        path: 'mis-cursos/:id',
+        loadComponent: () => import('./pages/mis-cursos/mis-cursos.component').then(m => m.MisCursosComponent),
+        canActivate: [roleGuard('profesor')],
+        title: 'Estudiantes del curso'
       }
     ]
   },

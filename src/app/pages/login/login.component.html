@@ -30,6 +30,38 @@
         <div #googleBtn></div>
       </div>
 
+      <!-- Solo desarrollo local (environment.devLogin) -->
+      <section *ngIf="devLogin" class="mt-6 rounded-xl border-2 border-dashed border-amber-300 p-4">
+        <h3 class="text-xs font-bold text-amber-700 uppercase tracking-wide text-center">Modo desarrollo</h3>
+
+        <div class="mt-3 grid grid-cols-2 gap-2">
+          <button *ngFor="let u of usuariosDev" type="button" [disabled]="cargando" [title]="u.email"
+                  (click)="entrarDev(u.email, u.rol)"
+                  class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            {{ u.etiqueta }}
+          </button>
+        </div>
+
+        <form class="mt-3 space-y-2" (ngSubmit)="entrarDev(devEmail, devRol)">
+          <input type="email" name="devEmail" [(ngModel)]="devEmail" required
+                 placeholder="correo@sudamericano.edu.ec" aria-label="Correo"
+                 class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+          <div class="flex gap-2">
+            <select name="devRol" [(ngModel)]="devRol" aria-label="Rol"
+                    class="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm">
+              <option value="">Sin cambiar rol</option>
+              <option value="admin">Admin</option>
+              <option value="profesor">Profesor</option>
+              <option value="estudiante">Estudiante</option>
+            </select>
+            <button type="submit" [disabled]="cargando || !devEmail.trim()"
+                    class="rounded-lg bg-teal-600 px-4 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:opacity-50">
+              Entrar
+            </button>
+          </div>
+        </form>
+      </section>
+
       <div *ngIf="cargando" class="mt-4 flex items-center justify-center gap-2 text-sm text-teal-700 font-medium">
         <svg class="h-4 w-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>

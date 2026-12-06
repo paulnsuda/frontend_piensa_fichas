@@ -17,18 +17,29 @@
     </a>
   </div>
 
+  <div *ngIf="esProfesor && recetas.length > 0" class="max-w-5xl mx-auto mb-6 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+    <label for="filtroAutor" class="text-xs font-bold text-slate-500 uppercase tracking-wide">Filtrar por alumno</label>
+    <select id="filtroAutor" [(ngModel)]="filtroAutor"
+            class="w-full sm:w-72 h-11 px-3 border border-slate-200 rounded-xl bg-white text-slate-700 font-medium focus:ring-2 focus:ring-indigo-500 outline-none cursor-pointer">
+      <option value="">Todos</option>
+      <option *ngFor="let a of autores" [value]="a">{{ a }}</option>
+    </select>
+    <span class="text-xs text-slate-400 font-medium">{{ recetasFiltradas.length }} de {{ recetas.length }} fichas</span>
+  </div>
+
   <div class="hidden md:block max-w-5xl mx-auto bg-white rounded-2xl shadow-xl shadow-slate-200/60 overflow-hidden border border-slate-100">
     <div class="overflow-x-auto">
       <table class="w-full text-left border-collapse">
         <thead class="bg-slate-50 text-slate-500 uppercase text-xs font-bold tracking-wider border-b border-slate-100">
           <tr>
             <th class="p-6 text-left">Nombre del Plato</th>
+            <th *ngIf="esProfesor" class="p-6 text-left">Autor</th>
             <th class="p-6 text-right">Costo Total</th>
             <th class="p-6 text-center">Acciones</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100">
-          <tr *ngFor="let r of recetas" class="hover:bg-blue-50/50 transition-colors group">
+          <tr *ngFor="let r of recetasFiltradas" class="hover:bg-blue-50/50 transition-colors group">
             <td class="p-6">
               <div class="flex items-center gap-3">
                 <div class="h-10 w-10 rounded-full bg-orange-100 text-orange-500 flex items-center justify-center text-lg font-bold border border-orange-200">🍽️</div>
@@ -37,6 +48,9 @@
                   <div class="text-xs text-slate-400 font-medium">Ficha Técnica</div>
                 </div>
               </div>
+            </td>
+            <td *ngIf="esProfesor" class="p-6 text-sm text-slate-600 font-medium break-all">
+              {{ r.usuario?.email || '—' }}
             </td>
             <td class="p-6 text-right">
               <span class="bg-emerald-50 text-emerald-700 px-4 py-2 rounded-lg font-black text-lg border border-emerald-100 shadow-sm">
@@ -56,12 +70,13 @@
   </div>
 
   <div class="grid grid-cols-1 gap-4 md:hidden max-w-5xl mx-auto">
-    <div *ngFor="let r of recetas" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 space-y-4">
+    <div *ngFor="let r of recetasFiltradas" class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 space-y-4">
       <div class="flex items-center gap-4">
         <div class="h-12 w-12 shrink-0 rounded-full bg-orange-100 text-orange-500 flex items-center justify-center text-xl font-bold border border-orange-200">🍽️</div>
         <div>
           <h3 class="font-bold text-slate-800 text-lg leading-tight">{{ r.nombreReceta || r.nombre }}</h3>
           <span class="text-xs text-slate-400 font-medium uppercase tracking-wider">Ficha Técnica</span>
+          <p *ngIf="esProfesor" class="text-xs text-slate-500 mt-1 break-all">Autor: {{ r.usuario?.email || '—' }}</p>
         </div>
       </div>
 
