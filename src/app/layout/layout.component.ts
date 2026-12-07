@@ -51,6 +51,9 @@ export class LayoutComponent {
       { ruta: '/ingredientes', texto: 'Ingredientes' },
       { ruta: '/listar-recetas', texto: 'Fichas' },
     ];
+    if (this.auth.esEstudiante()) {
+      lista.push({ ruta: '/mis-ingredientes', texto: 'Mis ingredientes' });
+    }
     if (this.auth.esProfesor()) {
       lista.push({ ruta: '/mis-cursos', texto: 'Mis cursos' });
       lista.push({ ruta: '/catalogo', texto: 'Catálogo' });

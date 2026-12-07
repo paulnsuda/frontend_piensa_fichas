@@ -1,0 +1,435 @@
+<div class="space-y-6">
+
+  <!-- Encabezado -->
+  <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight">Mis ingredientes</h1>
+      <p class="text-sm text-slate-500 mt-1">Tus pruebas de rendimiento. Las fichas usan por defecto la más reciente de cada ingrediente.</p>
+    </div>
+    <button type="button" (click)="registrar()"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-md shadow-teal-500/20 transition">
+      <span class="text-lg leading-none">+</span> Registrar prueba
+    </button>
+  </div>
+
+  <!-- Filtros -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex flex-col lg:flex-row lg:items-center gap-3">
+    <div class="relative flex-1">
+      <svg class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 18a7 7 0 100-14 7 7 0 000 14z" />
+      </svg>
+      <input type="search" [value]="buscar()" (input)="onBuscar($any($event.target).value)"
+             placeholder="Buscar ingrediente…" aria-label="Buscar ingrediente" maxlength="150"
+             class="block w-full pl-9 pr-3 py-2.5 border border-slate-200 rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition" />
+    </div>
+
+    <select [value]="grupoFiltro() ?? ''" (change)="onGrupo($any($event.target).value)" aria-label="Filtrar por grupo"
+            class="block w-full lg:w-56 px-3 py-2.5 border border-slate-200 rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition">
+      <option value="">Todos los grupos</option>
+      @for (g of grupos; track g.value) {
+        <option [value]="g.value">{{ g.label }}</option>
+      }
+    </select>
+
+    <div class="flex items-center gap-3 px-1 select-none shrink-0">
+      <button type="button" role="switch" [attr.aria-checked]="soloRecientes()" (click)="toggleRecientes()"
+              aria-label="Solo en uso"
+              class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2"
+              [ngClass]="soloRecientes() ? 'bg-teal-600' : 'bg-slate-300'">
+        <span class="inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform"
+              [ngClass]="soloRecientes() ? 'translate-x-5' : 'translate-x-0.5'"></span>
+      </button>
+      <span class="text-sm font-medium text-slate-600 cursor-pointer" (click)="toggleRecientes()">Solo en uso</span>
+    </div>
+  </div>
+
+  <!-- Lista agrupada por ingrediente -->
+  @if (cargando() && pruebas().length === 0) {
+    <div class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 px-8 py-12 text-center text-slate-400">Cargando tus ingredientes…</div>
+  } @else if (pruebas().length === 0) {
+    <div class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 px-8 py-12 flex flex-col items-center justify-center text-center text-slate-400">
+      <span class="text-4xl mb-2 opacity-50">⚖️</span>
+      @if (errorCarga()) {
+        <p>{{ errorCarga() }}</p>
+        <button type="button" (click)="cargar()" class="mt-3 text-sm font-bold text-teal-600 hover:text-teal-700">Reintentar</button>
+      } @else if (hayFiltros()) {
+        <p>No hay pruebas con esos filtros.</p>
+        <button type="button" (click)="limpiarFiltros()" class="mt-3 text-sm font-bold text-teal-600 hover:text-teal-700">Limpiar filtros</button>
+      } @else {
+        <p>Aún no registras pruebas de rendimiento. Registra la primera con los datos de tu compra.</p>
+      }
+    </div>
+  } @else {
+    <div class="space-y-5 transition-opacity" [class.opacity-60]="cargando()">
+      @for (g of agrupadas(); track g.ingrediente?.id ?? 0) {
+        <section class="bg-white rounded-3xl shadow-lg shadow-slate-200 overflow-hidden border border-slate-100">
+          <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-6 py-4 border-b border-slate-100 bg-slate-50/80">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+              <h2 class="text-base font-bold text-slate-800 truncate">{{ g.ingrediente?.nombre ?? 'Ingrediente' }}</h2>
+              @if (g.ingrediente; as i) {
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full border bg-white text-slate-600 border-slate-200">{{ grupoLabel[i.grupo] }}</span>
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full border bg-white text-slate-600 border-slate-200">{{ i.unidad }}</span>
+                @if (!i.activo) {
+                  <span class="text-xs font-bold px-2.5 py-1 rounded-full border bg-slate-100 text-slate-500 border-slate-200">Ya no está en el catálogo</span>
+                }
+              }
+            </div>
+            @if (g.ingrediente?.activo) {
+              <button type="button" (click)="registrarPara(g.ingrediente!)"
+                      class="self-start sm:self-auto shrink-0 text-sm font-bold text-teal-600 hover:text-teal-700">+ Nueva prueba</button>
+            }
+          </header>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left">
+              <thead class="text-slate-400 text-xs font-bold uppercase tracking-wider border-b border-slate-100">
+                <tr>
+                  <th class="px-6 py-3">Fecha</th>
+                  <th class="px-6 py-3">Presentación</th>
+                  <th class="px-6 py-3">Proveedor</th>
+                  <th class="px-6 py-3 text-right whitespace-nowrap">Precio por {{ g.ingrediente?.unidad ?? 'kg' }}</th>
+                  <th class="px-6 py-3 text-right">Rendimiento</th>
+                  <th class="px-6 py-3 text-right">Factor</th>
+                  <th class="px-6 py-3 text-right whitespace-nowrap">Costo por {{ g.ingrediente?.unidad ?? 'kg' }} final</th>
+                  <th class="px-6 py-3 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @for (p of g.pruebas; track p.id) {
+                  <tr class="hover:bg-slate-50/70 transition-colors">
+                    <td class="px-6 py-3 text-sm text-slate-600 whitespace-nowrap">
+                      {{ p.createdAt | date: 'dd/MM/yyyy' }}
+                      @if (p.enUso) {
+                        <span class="ml-2 text-xs font-bold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200">En uso</span>
+                      }
+                    </td>
+                    <td class="px-6 py-3 text-sm text-slate-700">{{ p.presentacionCompra }}</td>
+                    <td class="px-6 py-3 text-sm text-slate-600">{{ p.proveedor }}</td>
+                    <td class="px-6 py-3 text-sm text-slate-700 text-right tabular-nums">$ {{ monto(p.precioKg) }}</td>
+                    <td class="px-6 py-3 text-sm text-slate-700 text-right tabular-nums">{{ porcentaje(p.rendimiento) }}</td>
+                    <td class="px-6 py-3 text-sm text-slate-700 text-right tabular-nums">{{ peso(p.factorCorreccion) }}</td>
+                    <td class="px-6 py-3 text-right">
+                      <span class="inline-block px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 font-extrabold tabular-nums">$ {{ monto(p.costoKgFinal) }}</span>
+                    </td>
+                    <td class="px-6 py-3">
+                      <div class="flex justify-end gap-2">
+                        <button type="button" (click)="verDetalle(p)"
+                                class="px-3 py-1.5 rounded-lg text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition whitespace-nowrap">Ver detalle</button>
+                        <button type="button" (click)="editar(p)"
+                                class="px-3 py-1.5 rounded-lg text-sm font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition">Editar</button>
+                        <button type="button" (click)="pedirEliminar(p)"
+                                class="px-3 py-1.5 rounded-lg text-sm font-bold text-red-600 bg-red-50 hover:bg-red-100 transition">Eliminar</button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    </div>
+  }
+</div>
+
+<!-- Modal registrar / editar -->
+@if (modalAbierto()) {
+  <div class="fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" (click)="cerrarModal()"></div>
+
+    <form [formGroup]="form" (ngSubmit)="guardar()" novalidate role="dialog" aria-modal="true" aria-labelledby="titulo-prueba"
+          class="relative w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-100 p-6 max-h-[92vh] overflow-y-auto">
+      <h3 id="titulo-prueba" class="text-lg font-bold text-slate-800">
+        {{ editando() ? 'Editar prueba de rendimiento' : 'Registrar prueba de rendimiento' }}
+      </h3>
+
+      @if (erroresServidor().length > 0) {
+        <div class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3" role="alert">
+          <p class="text-sm font-bold text-red-700">No se pudo guardar:</p>
+          <ul class="mt-1 list-disc pl-5 text-sm text-red-700 space-y-0.5">
+            @for (e of erroresServidor(); track $index) { <li>{{ e }}</li> }
+          </ul>
+        </div>
+      }
+
+      <div class="mt-5 grid grid-cols-1 lg:grid-cols-5 gap-6">
+        <!-- Columna del formulario -->
+        <div class="lg:col-span-3 space-y-4">
+
+          <!-- Ingrediente -->
+          <div>
+            <label for="ingrediente" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Ingrediente</label>
+            @if (ingredienteSel(); as sel) {
+              <div class="flex items-center justify-between gap-3 px-3 py-2.5 border rounded-xl"
+                   [ngClass]="editando() ? 'bg-slate-100 border-slate-200' : 'bg-teal-50/50 border-teal-200'">
+                <div class="min-w-0">
+                  <div class="text-sm font-bold text-slate-800 truncate">{{ sel.nombre }}</div>
+                  <div class="text-xs text-slate-500">{{ grupoLabel[sel.grupo] }} · {{ sel.unidad }}</div>
+                </div>
+                @if (editando()) {
+                  <span class="text-xs text-slate-400 shrink-0">No se puede cambiar</span>
+                } @else {
+                  <button type="button" (click)="cambiarIngrediente()" class="text-sm font-bold text-teal-600 hover:text-teal-700 shrink-0">Cambiar</button>
+                }
+              </div>
+            } @else {
+              <div class="relative">
+                <input id="ingrediente" type="text" autocomplete="off" role="combobox"
+                       [attr.aria-expanded]="listaAbierta()" aria-controls="lista-ingredientes" aria-autocomplete="list"
+                       [value]="textoIngrediente()" (input)="onTextoIngrediente($any($event.target).value)"
+                       (focus)="abrirLista()" (blur)="cerrarLista()" (keydown)="onTeclaIngrediente($event)"
+                       placeholder="Escribe para buscar en el catálogo…"
+                       class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
+                       [ngClass]="form.controls.ingredienteId.invalid && form.controls.ingredienteId.touched ? 'border-red-300' : 'border-slate-200'" />
+                @if (listaAbierta()) {
+                  <ul id="lista-ingredientes" role="listbox"
+                      class="absolute z-10 mt-1 w-full max-h-64 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl py-1">
+                    @if (buscandoIngrediente()) {
+                      <li class="px-3 py-2 text-sm text-slate-400">Buscando…</li>
+                    } @else {
+                      @for (s of sugerencias(); track s.id; let idx = $index) {
+                        <li role="option" [attr.aria-selected]="idx === indiceActivo()"
+                            (mousedown)="$event.preventDefault(); seleccionarIngrediente(s)" (mouseenter)="indiceActivo.set(idx)"
+                            class="px-3 py-2 cursor-pointer flex items-center justify-between gap-3"
+                            [ngClass]="idx === indiceActivo() ? 'bg-teal-50' : ''">
+                          <span class="text-sm font-medium text-slate-800 truncate">{{ s.nombre }}</span>
+                          <span class="text-xs text-slate-400 shrink-0">{{ grupoLabel[s.grupo] }} · {{ s.unidad }}</span>
+                        </li>
+                      } @empty {
+                        <li class="px-3 py-2 text-sm text-slate-400">No hay ingredientes con ese nombre en el catálogo.</li>
+                      }
+                    }
+                  </ul>
+                }
+              </div>
+              @if (form.controls.ingredienteId.invalid && form.controls.ingredienteId.touched) {
+                <p class="mt-1 text-xs text-red-600">Elige un ingrediente del catálogo.</p>
+              }
+            }
+          </div>
+
+          <!-- Presentación y proveedor -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="presentacion" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Presentación de compra</label>
+              <input id="presentacion" formControlName="presentacionCompra" maxlength="100" placeholder="Ej. Funda kg, Botella lt"
+                     class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
+                     [ngClass]="form.controls.presentacionCompra.invalid && form.controls.presentacionCompra.touched ? 'border-red-300' : 'border-slate-200'" />
+              @if (form.controls.presentacionCompra.invalid && form.controls.presentacionCompra.touched) {
+                <p class="mt-1 text-xs text-red-600">La presentación es obligatoria (máx. 100).</p>
+              }
+            </div>
+            <div>
+              <label for="proveedor" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Proveedor</label>
+              <input id="proveedor" formControlName="proveedor" maxlength="100" list="lista-proveedores" autocomplete="off"
+                     placeholder="Ej. Mercado Mayorista"
+                     class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
+                     [ngClass]="form.controls.proveedor.invalid && form.controls.proveedor.touched ? 'border-red-300' : 'border-slate-200'" />
+              <datalist id="lista-proveedores">
+                @for (prov of proveedores(); track prov) { <option [value]="prov"></option> }
+              </datalist>
+              @if (form.controls.proveedor.invalid && form.controls.proveedor.touched) {
+                <p class="mt-1 text-xs text-red-600">El proveedor es obligatorio (máx. 100).</p>
+              }
+            </div>
+          </div>
+
+          <!-- Precio -->
+          <div class="sm:w-1/2 sm:pr-2">
+            <label for="precio" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Precio por {{ unidad() }} ($)</label>
+            <input id="precio" type="number" step="0.0001" min="0" formControlName="precioKg" placeholder="0.00"
+                   class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition tabular-nums"
+                   [ngClass]="form.controls.precioKg.invalid && form.controls.precioKg.touched ? 'border-red-300' : 'border-slate-200'" />
+            @if (form.controls.precioKg.touched && form.controls.precioKg.invalid) {
+              <p class="mt-1 text-xs text-red-600">
+                {{ form.controls.precioKg.hasError('decimales') ? 'Máximo 4 decimales.' : 'Ingresa un precio mayor o igual a 0.' }}
+              </p>
+            }
+          </div>
+
+          <!-- Pesos -->
+          <div class="grid grid-cols-2 gap-4">
+            <ng-container *ngTemplateOutlet="campoPeso; context: { ctrl: 'pesoBruto', id: 'bruto', etiqueta: 'Peso bruto', min: 'mayor que 0' }"></ng-container>
+            <ng-container *ngTemplateOutlet="campoPeso; context: { ctrl: 'pesoNeto', id: 'neto', etiqueta: 'Peso neto', min: 'mayor que 0' }"></ng-container>
+            <ng-container *ngTemplateOutlet="campoPeso; context: { ctrl: 'pesoDesperdicio', id: 'desperdicio', etiqueta: 'Desperdicio', min: 'mayor o igual a 0' }"></ng-container>
+            <div>
+              <ng-container *ngTemplateOutlet="campoPeso; context: { ctrl: 'pesoSubproducto', id: 'subproducto', etiqueta: 'Subproducto', min: 'mayor o igual a 0' }"></ng-container>
+              <button type="button" (click)="completarSubproducto()" [disabled]="subproductoSugerido() === null"
+                      title="Subproducto = bruto − neto − desperdicio"
+                      class="mt-1 text-xs font-bold text-teal-600 hover:text-teal-700 disabled:text-slate-300 disabled:cursor-not-allowed">
+                Completar subproducto
+              </button>
+            </div>
+          </div>
+
+          <!-- Observaciones -->
+          <div>
+            <label for="observaciones" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Observaciones <span class="normal-case font-normal text-slate-400">(opcional)</span></label>
+            <textarea id="observaciones" formControlName="observaciones" rows="2" maxlength="500"
+                      class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
+                      [ngClass]="form.controls.observaciones.invalid ? 'border-red-300' : 'border-slate-200'"></textarea>
+            <p class="mt-1 text-xs text-right" [ngClass]="form.controls.observaciones.invalid ? 'text-red-600' : 'text-slate-400'">
+              {{ form.controls.observaciones.value.length }}/500
+            </p>
+          </div>
+        </div>
+
+        <!-- Vista previa en vivo -->
+        <aside class="lg:col-span-2">
+          <div class="lg:sticky lg:top-0 rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-4">
+            <div>
+              <h4 class="text-xs font-bold text-slate-500 uppercase tracking-wide">Vista previa</h4>
+              <p class="text-xs text-slate-400">Al guardar, el cálculo oficial lo hace el servidor.</p>
+            </div>
+
+            <div class="rounded-xl bg-teal-600 text-white px-4 py-3">
+              <div class="text-xs font-bold uppercase tracking-wide text-teal-100">Costo por {{ unidad() }} final</div>
+              <div class="text-2xl font-extrabold tabular-nums">$ {{ monto(vistaPrevia().costoKgFinal) }}</div>
+            </div>
+
+            <dl class="grid grid-cols-2 gap-3">
+              <div class="rounded-xl bg-white border border-slate-200 px-3 py-2">
+                <dt class="text-xs text-slate-400">Rendimiento</dt>
+                <dd class="text-lg font-bold text-slate-800 tabular-nums">{{ porcentaje(vistaPrevia().rendimiento) }}</dd>
+              </div>
+              <div class="rounded-xl bg-white border border-slate-200 px-3 py-2">
+                <dt class="text-xs text-slate-400">Factor de corrección</dt>
+                <dd class="text-lg font-bold text-slate-800 tabular-nums">{{ peso(vistaPrevia().factorCorreccion) }}</dd>
+              </div>
+            </dl>
+
+            <div>
+              <div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Equivalente a 1 {{ unidad() }}</div>
+              <dl class="rounded-xl bg-white border border-slate-200 divide-y divide-slate-100 text-sm">
+                <div class="flex justify-between px-3 py-1.5"><dt class="text-slate-500">Neto</dt><dd class="font-medium text-slate-800 tabular-nums">{{ peso(vistaPrevia().netoEquivalente) }}</dd></div>
+                <div class="flex justify-between px-3 py-1.5"><dt class="text-slate-500">Desperdicio</dt><dd class="font-medium text-slate-800 tabular-nums">{{ peso(vistaPrevia().desperdicioEquivalente) }}</dd></div>
+                <div class="flex justify-between px-3 py-1.5"><dt class="text-slate-500">Subproducto</dt><dd class="font-medium text-slate-800 tabular-nums">{{ peso(vistaPrevia().subproductoEquivalente) }}</dd></div>
+              </dl>
+            </div>
+
+            <!-- Indicador de la suma -->
+            <div class="rounded-xl border px-3 py-2.5 text-sm" role="status"
+                 [ngClass]="erroresPesos().length === 0 ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-700'">
+              <div class="flex items-start gap-2">
+                <span aria-hidden="true" class="font-bold">{{ cuadra() ? '✓' : '✕' }}</span>
+                <span class="tabular-nums">
+                  Neto + desperdicio + subproducto = {{ peso(sumaPesos()) }} / Bruto = {{ peso(pesos().pesoBruto) }}
+                </span>
+              </div>
+              @if (erroresPesos().length > 0) {
+                <ul class="mt-1.5 pl-6 list-disc text-xs space-y-0.5">
+                  @for (e of erroresPesos(); track $index) { <li>{{ e }}</li> }
+                </ul>
+              }
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <button type="button" (click)="cerrarModal()" [disabled]="guardando()"
+                class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition disabled:opacity-50">
+          Cancelar
+        </button>
+        <button type="submit" [disabled]="!puedeGuardar()"
+                class="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed">
+          {{ guardando() ? 'Guardando…' : (editando() ? 'Guardar cambios' : 'Guardar prueba') }}
+        </button>
+      </div>
+
+      <!-- Campo de peso reutilizable (comparte el formGroup del form) -->
+      <ng-template #campoPeso let-ctrl="ctrl" let-id="id" let-etiqueta="etiqueta" let-min="min">
+        <div [formGroup]="form">
+          <label [for]="id" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">{{ etiqueta }} ({{ unidad() }})</label>
+          <input [id]="id" type="number" step="0.0001" min="0" [formControlName]="ctrl"
+                 class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition tabular-nums"
+                 [ngClass]="form.get(ctrl)?.invalid && form.get(ctrl)?.touched ? 'border-red-300' : 'border-slate-200'" />
+          @if (form.get(ctrl)?.invalid && form.get(ctrl)?.touched) {
+            <p class="mt-1 text-xs text-red-600">
+              {{ form.get(ctrl)?.hasError('decimales') ? 'Máximo 4 decimales.' : 'Debe ser ' + min + '.' }}
+            </p>
+          }
+        </div>
+      </ng-template>
+    </form>
+  </div>
+}
+
+<!-- Modal detalle -->
+@if (detalle(); as d) {
+  <div class="fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" (click)="cerrarDetalle()"></div>
+
+    <div role="dialog" aria-modal="true" aria-labelledby="titulo-detalle"
+         class="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-100 p-6 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-4">
+        <div class="min-w-0">
+          <h3 id="titulo-detalle" class="text-lg font-bold text-slate-800 truncate">{{ d.ingrediente?.nombre ?? 'Prueba de rendimiento' }}</h3>
+          <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            @if (d.ingrediente; as i) {
+              <span>{{ grupoLabel[i.grupo] }} · {{ i.unidad }}</span>
+            }
+            <span>· Registrada el {{ d.createdAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+            @if (d.enUso) {
+              <span class="font-bold px-2 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200">En uso</span>
+            }
+            @if (d.ingrediente && !d.ingrediente.activo) {
+              <span class="font-bold px-2 py-0.5 rounded-full border bg-slate-100 text-slate-500 border-slate-200">Ya no está en el catálogo</span>
+            }
+          </div>
+        </div>
+        <button type="button" (click)="cerrarDetalle()" aria-label="Cerrar"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="mt-5 rounded-xl border border-slate-200 overflow-hidden">
+        <table class="w-full text-sm">
+          <tbody class="divide-y divide-slate-100">
+            <tr><th class="w-1/2 px-4 py-2 text-left font-medium text-slate-500 bg-slate-50">Presentación de compra</th><td class="px-4 py-2 text-slate-800">{{ d.presentacionCompra }}</td></tr>
+            <tr><th class="px-4 py-2 text-left font-medium text-slate-500 bg-slate-50">Proveedor</th><td class="px-4 py-2 text-slate-800">{{ d.proveedor }}</td></tr>
+            <tr><th class="px-4 py-2 text-left font-medium text-slate-500 bg-slate-50">Costo por {{ d.ingrediente?.unidad === 'L' ? 'litro' : 'kilo' }} de compra</th><td class="px-4 py-2 text-slate-800 tabular-nums">$ {{ monto(d.precioKg) }}</td></tr>
+            <tr><th class="px-4 py-2 text-left font-medium text-slate-500 bg-slate-50">Peso bruto</th><td class="px-4 py-2 text-slate-800 tabular-nums">{{ peso(d.pesoBruto) }} {{ d.ingrediente?.unidad }}</td></tr>
+            <tr><th class="px-4 py-2 text-left font-medium text-slate-500 bg-slate-50">Peso neto</th><td class="px-4 py-2 text-slate-800 tabular-nums">{{ peso(d.pesoNeto) }} {{ d.ingrediente?.unidad }}</td></tr>
+            <tr><th class="px-4 py-2 text-left font-medium text-slate-500 bg-slate-50">Desperdicio</th><td class="px-4 py-2 text-slate-800 tabular-nums">{{ peso(d.pesoDesperdicio) }} {{ d.ingrediente?.unidad }}</td></tr>
+            <tr><th class="px-4 py-2 text-left font-medium text-slate-500 bg-slate-50">Subproducto</th><td class="px-4 py-2 text-slate-800 tabular-nums">{{ peso(d.pesoSubproducto) }} {{ d.ingrediente?.unidad }}</td></tr>
+            <tr><th class="px-4 py-2 text-left font-medium text-slate-500 bg-slate-50">Equivalente neto (a 1 {{ d.ingrediente?.unidad ?? 'kg' }})</th><td class="px-4 py-2 text-slate-800 tabular-nums">{{ peso(d.netoEquivalente) }}</td></tr>
+            <tr><th class="px-4 py-2 text-left font-medium text-slate-500 bg-slate-50">Equivalente desperdicio</th><td class="px-4 py-2 text-slate-800 tabular-nums">{{ peso(d.desperdicioEquivalente) }}</td></tr>
+            <tr><th class="px-4 py-2 text-left font-medium text-slate-500 bg-slate-50">Equivalente subproducto</th><td class="px-4 py-2 text-slate-800 tabular-nums">{{ peso(d.subproductoEquivalente) }}</td></tr>
+            <tr><th class="px-4 py-2 text-left font-medium text-slate-500 bg-slate-50">% de rendimiento</th><td class="px-4 py-2 text-slate-800 tabular-nums">{{ porcentaje(d.rendimiento) }}</td></tr>
+            <tr><th class="px-4 py-2 text-left font-medium text-slate-500 bg-slate-50">Factor de corrección</th><td class="px-4 py-2 text-slate-800 tabular-nums">{{ peso(d.factorCorreccion) }}</td></tr>
+            <tr class="bg-teal-50"><th class="px-4 py-2.5 text-left font-bold text-teal-800">Costo por {{ d.ingrediente?.unidad === 'L' ? 'litro' : 'kilo' }} final</th><td class="px-4 py-2.5 font-extrabold text-teal-800 tabular-nums">$ {{ monto(d.costoKgFinal) }}</td></tr>
+            <tr><th class="px-4 py-2 text-left font-medium text-slate-500 bg-slate-50 align-top">Observaciones</th><td class="px-4 py-2 text-slate-800 whitespace-pre-line">{{ d.observaciones || '—' }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <button type="button" (click)="cerrarDetalle()"
+                class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cerrar</button>
+        <button type="button" (click)="editar(d)"
+                class="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 transition">Editar</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Confirmación de eliminación -->
+<app-confirm-dialog
+  [abierto]="!!aEliminar()"
+  titulo="Eliminar prueba"
+  textoConfirmar="Sí, eliminar"
+  [procesando]="eliminando()"
+  (confirmar)="confirmarEliminar()"
+  (cancelar)="cancelarEliminar()">
+  @if (aEliminar(); as p) {
+    ¿Eliminar la prueba de <strong class="text-slate-800">{{ p.ingrediente?.nombre }}</strong>
+    del {{ p.createdAt | date: 'dd/MM/yyyy' }} ({{ p.presentacionCompra }}, {{ p.proveedor }})?
+    @if (p.enUso) {
+      <span class="block mt-2 text-slate-500">Si tienes otra prueba de este ingrediente, la anterior pasará a estar en uso.</span>
+    }
+  }
+</app-confirm-dialog>
