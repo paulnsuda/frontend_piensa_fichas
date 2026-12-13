@@ -74,12 +74,21 @@ precioKg, pesoBruto (default 1), pesoNeto, pesoDesperdicio, pesoSubproducto, obs
 ### SubfichaPlantilla (la crea el profesor)
 `id, profesor, nombre (ej. "Ensalada"), tipoPlato, ingredientes (lista de IngredienteCatalogo)`
 - Solo define QUÉ ingredientes lleva. El estudiante costea todo.
+- Cada profesor ve y gestiona solo las suyas. Nombre único por profesor (sin distinguir mayúsculas ni tildes).
+- Si la plantilla está usada en alguna práctica, no se pueden cambiar sus ingredientes ni eliminarla (409);
+  se ofrece "Duplicar".
 
 ### Practica
 `id, curso, profesor, nombre (ej. "Seco de pollo"), descripcion, fechaLimite (fecha y hora),
 ingredientes (lista de IngredienteCatalogo), subfichas (lista de SubfichaPlantilla), createdAt`
 - El profesor NO define cantidades.
 - El estudiante NO puede agregar ingredientes que no estén en la práctica (o en la subficha).
+- Solo en cursos propios y activos. Al menos 1 ingrediente o 1 subficha.
+- Los ingredientes nuevos deben estar activos en el catálogo (los ya asignados se conservan aunque luego
+  se desactiven).
+- `fechaLimite` con fecha y hora (timestamptz), futura al crear o al cambiarla.
+- El estudiante ve las prácticas de su curso, incluidas las vencidas.
+- Fase 8: no se podrá eliminar una práctica con fichas ni quitar ingredientes/subfichas ya usados en fichas.
 
 ### Ficha
 `id, estudiante, practica, subfichaPlantilla (nullable: si no es null, esta ficha es una subficha),
