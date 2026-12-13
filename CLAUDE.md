@@ -88,7 +88,8 @@ ingredientes (lista de IngredienteCatalogo), subfichas (lista de SubfichaPlantil
   se desactiven).
 - `fechaLimite` con fecha y hora (timestamptz), futura al crear o al cambiarla.
 - El estudiante ve las prácticas de su curso, incluidas las vencidas.
-- Fase 8: no se podrá eliminar una práctica con fichas ni quitar ingredientes/subfichas ya usados en fichas.
+- Una práctica con fichas de estudiantes no se elimina ni se le quitan ingredientes ni subfichas (409);
+  sí se le pueden agregar.
 
 ### Ficha
 `id, estudiante, practica, subfichaPlantilla (nullable: si no es null, esta ficha es una subficha),
@@ -101,12 +102,22 @@ costoReceta, pesoTotal, numPorciones, costoPorcion, pvp, costoKgElaboracion   �
 - El estudiante ingresa el tamaño de porción (kg); las raciones (`numPorciones`) **se calculan**, no se ingresan.
 - Una entrega de práctica = 1 ficha principal + 1 ficha por cada subficha de la práctica.
 - "Chef" en la impresión = nombre del estudiante (fichas individuales).
+- Al pulsar "Llenar ficha" se crea la ficha principal, una ficha hija por subficha de la práctica (con una línea
+  por ingrediente de la plantilla) y una línea por ingrediente de la práctica; en la principal, cada subficha es
+  una línea. Una sola ficha principal por estudiante y práctica (índice único parcial).
+- En borrador, la ficha se sincroniza con la práctica (agrega lo nuevo al final, nunca borra).
+- El estudiante puede descartar su borrador (borra la principal, sus hijas y sus líneas). Una práctica con fichas
+  no se elimina ni se le quitan ingredientes ni subfichas.
+- `tecnicasCorte`, `procesos` y `pasos` se guardan como jsonb; tiempo y temperatura son texto libre.
 
-### FichaIngrediente (línea de la ficha)
+### FichaLinea (tabla ficha_lineas)
 `id, ficha, ingrediente (IngredienteCatalogo, nullable), subficha (Ficha, nullable), prueba (PruebaRendimiento, nullable),
 cantidadKg (4 decimales),
 snapshot al entregar: nombreIngrediente, unidad, presentacionCompra, proveedor, precioKg, factorCorreccion, costoKgFinal, subtotal, gramajeBrutoComprar`
-- Línea de ingrediente: usa una PruebaRendimiento del estudiante.
+- Exactamente uno de `ingrediente` / `subficha` (CHECK en la BD).
+- Línea de ingrediente: usa una PruebaRendimiento del estudiante. `prueba` null = usar la prueba "En uso"
+  (la más reciente); el estudiante puede fijar otra prueba suya del mismo ingrediente. Si se borra una prueba
+  fijada, la línea vuelve a la "En uso" (onDelete SET NULL).
 - Línea de subficha: usa el `costoKgElaboracion` de la ficha-subficha del mismo estudiante, con factor 1 y
   presentación = nombre de la subficha.
 
