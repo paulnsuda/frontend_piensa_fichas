@@ -5,6 +5,7 @@ import { environment } from '../../environments/environment';
 import { CursoResumen } from '../guards/auth.service';
 import { IngredienteResumen } from '../shared/catalogo';
 import { TipoPlato } from '../shared/tipos-plato';
+import { MiFicha } from './fichas.service';
 
 interface PracticaBase {
   id: number;
@@ -40,6 +41,8 @@ export interface PracticaDetalle extends PracticaBase {
 /** GET /practicas/mi-curso y /practicas/mi-curso/:id (estudiante). */
 export interface PracticaEstudiante extends PracticaDetalle {
   profesor: { id: number; nombre: string } | null;
+  /** Ficha principal del estudiante en esta práctica; null = aún no la empieza. */
+  miFicha: MiFicha | null;
 }
 
 export interface PracticaPayload {

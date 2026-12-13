@@ -50,9 +50,19 @@
       }
 
       <div class="mt-5 flex flex-col sm:flex-row sm:items-center gap-3">
-        <button type="button" disabled
-                class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 opacity-50 cursor-not-allowed">Llenar ficha</button>
-        <span class="text-xs text-slate-400">Disponible próximamente</span>
+        @if (p.miFicha; as f) {
+          <a [routerLink]="['/mis-fichas', f.id]"
+             class="text-center px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 transition">
+            {{ f.estado === 'borrador' ? 'Continuar ficha' : 'Ver ficha' }}
+          </a>
+        } @else {
+          <button type="button" (click)="llenarFicha(p.id)" [disabled]="iniciando()"
+                  class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 transition disabled:opacity-50">
+            {{ iniciando() ? 'Creando ficha…' : 'Llenar ficha' }}
+          </button>
+        }
+        @let b = badge(p.miFicha);
+        <span class="self-start sm:self-auto text-xs font-bold px-2.5 py-1 rounded-full border" [ngClass]="b.clases">{{ b.texto }}</span>
       </div>
     </section>
 

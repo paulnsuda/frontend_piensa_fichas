@@ -1,0 +1,429 @@
+<div class="space-y-6 max-w-6xl mx-auto">
+  <a routerLink="/mis-fichas" class="text-sm font-bold text-teal-600 hover:text-teal-700">← Volver a mis fichas</a>
+
+  @if (cargando()) {
+    <div class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 px-8 py-12 text-center text-slate-400">Cargando ficha…</div>
+  } @else {
+  @if (servidor(); as d) {
+
+    <!-- ============ ENCABEZADO ============ -->
+    <section class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 p-6">
+      <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+        <div class="min-w-0">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Ficha técnica</div>
+          <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight break-words">{{ d.practica.nombre }}</h1>
+          <div class="mt-2 flex flex-wrap items-center gap-2">
+            @let b = badge(d);
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full border" [ngClass]="b.clases">{{ b.texto }}</span>
+            <span class="text-sm text-slate-700 tabular-nums">{{ formatearFecha(d.practica.fechaLimite) }}</span>
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full border" [ngClass]="claseUrgencia(d.practica.fechaLimite)">
+              {{ tiempoRestante(d.practica.fechaLimite) }}
+            </span>
+          </div>
+          @if (editable() && d.practica.vencida) {
+            <p class="mt-2 text-sm font-bold text-red-600">Puedes entregar, pero se marcará como atrasada.</p>
+          }
+        </div>
+
+        @if (editable()) {
+          <div class="flex flex-col sm:flex-row sm:items-center gap-3 shrink-0">
+            <!-- Indicador de guardado -->
+            <div class="text-sm min-h-[1.25rem]" aria-live="polite">
+              @switch (estadoGuardado()) {
+                @case ('guardando') { <span class="text-slate-500">Guardando…</span> }
+                @case ('guardado') {
+                  <span class="inline-flex items-center gap-1 text-emerald-700 font-bold">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+                    Guardado
+                  </span>
+                }
+                @case ('error') {
+                  <span class="text-red-600 font-bold">Error al guardar —
+                    <button type="button" (click)="reintentar()" class="underline hover:text-red-700">Reintentar</button>
+                  </span>
+                }
+              }
+            </div>
+            <button type="button" (click)="confirmarDescartar.set(true)"
+                    class="px-4 py-2.5 rounded-xl text-sm font-bold text-red-600 bg-red-50 hover:bg-red-100 transition">
+              Descartar borrador
+            </button>
+            <span title="Disponible próximamente" class="inline-block">
+              <button type="button" disabled
+                      class="w-full px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 opacity-50 cursor-not-allowed">
+                Entregar
+              </button>
+            </span>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- ============ PESTAÑAS ============ -->
+    @if (d.subfichas.length > 0 && editable()) {
+      <div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+        Completa primero las subfichas: su costo por kg se usa en la ficha principal.
+      </div>
+    }
+
+    <div class="flex gap-2 overflow-x-auto pb-1" role="tablist">
+      @for (t of tabs(); track t.id) {
+        <button type="button" role="tab" [attr.aria-selected]="tabActiva() === t.id" (click)="irATab(t.id)"
+                class="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold border transition"
+                [ngClass]="tabActiva() === t.id
+                  ? 'bg-teal-600 text-white border-teal-600 shadow'
+                  : 'bg-white text-slate-600 border-slate-200 hover:border-teal-300 hover:text-teal-700'">
+          @if (t.pendientes === 0) {
+            <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white" title="Completa">
+              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+            </span>
+          } @else {
+            <span class="inline-flex h-5 min-w-[1.25rem] px-1 items-center justify-center rounded-full bg-amber-400 text-white text-[11px]"
+                  [title]="t.pendientes + (t.pendientes === 1 ? ' pendiente' : ' pendientes')">{{ t.pendientes }}</span>
+          }
+          <span class="max-w-[14rem] truncate">{{ t.nombreTab }}</span>
+        </button>
+      }
+    </div>
+
+    @if (vistaActiva(); as v) {
+      @let loc = local(v.id);
+
+      <!-- ============ 1. DATOS ============ -->
+      <section class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 p-6">
+        <h2 class="text-base font-bold text-slate-800 mb-4">
+          Datos @if (!v.esPrincipal) { <span class="text-xs font-bold uppercase tracking-wider text-slate-400 ml-1">Subficha</span> }
+        </h2>
+        @if (editable()) {
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="sm:col-span-2">
+              <label [for]="'nombre-' + v.id" [class]="cLabel">Nombre</label>
+              <input [id]="'nombre-' + v.id" type="text" maxlength="150" [value]="loc.nombre"
+                     (input)="setCampo(v.id, 'nombre', $any($event.target).value)"
+                     [class]="inputCls(nombreInvalido(loc))" />
+              @if (nombreInvalido(loc)) { <p class="mt-1 text-xs text-red-600">El nombre es obligatorio.</p> }
+            </div>
+            <div class="sm:col-span-2">
+              <label [for]="'tipo-' + v.id" [class]="cLabel">Tipo de plato</label>
+              <select [id]="'tipo-' + v.id" (change)="setCampo(v.id, 'tipoPlato', $any($event.target).value)" [class]="cInput">
+                <option value="" [selected]="loc.tipoPlato === ''">Elige…</option>
+                @for (t of tiposPlato; track t.value) {
+                  <option [value]="t.value" [selected]="loc.tipoPlato === t.value">{{ t.label }}</option>
+                }
+              </select>
+            </div>
+            <div class="sm:col-span-1 lg:col-span-2">
+              <label [for]="'porcion-' + v.id" [class]="cLabel">Tamaño de porción (kg o L)</label>
+              <input [id]="'porcion-' + v.id" type="number" step="0.0001" min="0" [value]="loc.tamanoTexto" placeholder="0.25"
+                     (input)="setCampo(v.id, 'tamanoTexto', $any($event.target).value)"
+                     [class]="inputCls(tamanoInvalido(loc), 'tabular-nums')" />
+              @if (tamanoInvalido(loc)) {
+                <p class="mt-1 text-xs text-red-600">Debe ser mayor que 0 (hasta 4 decimales).</p>
+              } @else if (!v.tamanoOk) {
+                <p class="mt-1 text-xs text-amber-700">Falta el tamaño de porción.</p>
+              }
+            </div>
+            <div class="sm:col-span-1 lg:col-span-2">
+              <label [for]="'mult-' + v.id" [class]="cLabel">Multiplicador del PVP</label>
+              <input [id]="'mult-' + v.id" type="number" step="0.01" min="1" max="20" [value]="loc.multiplicadorTexto"
+                     (input)="setCampo(v.id, 'multiplicadorTexto', $any($event.target).value)"
+                     [class]="inputCls(!multiplicadorValido(loc), 'tabular-nums')" />
+              @if (!multiplicadorValido(loc)) { <p class="mt-1 text-xs text-red-600">Entre 1 y 20 (hasta 2 decimales).</p> }
+            </div>
+          </div>
+        } @else {
+          <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+            <div class="sm:col-span-2"><dt [class]="cLabel">Nombre</dt><dd class="text-slate-800 font-bold">{{ loc.nombre }}</dd></div>
+            <div class="sm:col-span-2"><dt [class]="cLabel">Tipo de plato</dt><dd class="text-slate-800">{{ loc.tipoPlato ? tipoLabel[loc.tipoPlato] : '—' }}</dd></div>
+            <div class="sm:col-span-2"><dt [class]="cLabel">Tamaño de porción</dt><dd class="text-slate-800 tabular-nums">{{ loc.tamanoTexto ? loc.tamanoTexto + ' kg' : '—' }}</dd></div>
+            <div class="sm:col-span-2"><dt [class]="cLabel">Multiplicador del PVP</dt><dd class="text-slate-800 tabular-nums">{{ loc.multiplicadorTexto }}</dd></div>
+          </dl>
+        }
+      </section>
+
+      <!-- ============ 2. INGREDIENTES Y COSTOS ============ -->
+      <section class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 overflow-hidden">
+        <header class="px-6 py-4 border-b border-slate-100 bg-slate-50/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <h2 class="text-base font-bold text-slate-800">Ingredientes y costos</h2>
+          @if (editable()) {
+            <button type="button" (click)="actualizarPruebas()" [disabled]="actualizando()"
+                    class="self-start sm:self-auto px-3 py-2 rounded-xl text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 transition disabled:opacity-50">
+              {{ actualizando() ? 'Actualizando…' : 'Actualizar pruebas' }}
+            </button>
+          }
+        </header>
+
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[1000px] text-left text-sm">
+            <thead class="text-slate-400 text-[11px] font-bold uppercase tracking-wider border-b border-slate-100">
+              <tr>
+                <th class="px-3 py-3 w-10">Nº</th>
+                <th class="px-3 py-3">Ingrediente</th>
+                <th class="px-3 py-3 w-32">Cantidad</th>
+                <th class="px-3 py-3">Prueba</th>
+                <th class="px-3 py-3">Presentación</th>
+                <th class="px-3 py-3 text-right whitespace-nowrap">Costo por kg/L</th>
+                <th class="px-3 py-3 text-right whitespace-nowrap">Factor</th>
+                <th class="px-3 py-3 text-right whitespace-nowrap">Gramaje bruto</th>
+                <th class="px-3 py-3 text-right">Subtotal</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              @for (l of v.lineas; track l.srv.id; let i = $index) {
+                <tr class="align-top">
+                  <td class="px-3 py-3 text-slate-400 tabular-nums">{{ i + 1 }}</td>
+                  <td class="px-3 py-3 min-w-[12rem]">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      @if (l.srv.tipo === 'subficha' && l.srv.subficha) {
+                        <button type="button" (click)="irATab(l.srv.subficha.fichaId)"
+                                class="font-bold text-indigo-700 hover:text-indigo-800 underline text-left">{{ l.nombre }}</button>
+                        <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600 border border-indigo-100">Subficha</span>
+                      } @else {
+                        <span class="font-medium text-slate-800">{{ l.nombre }}</span>
+                      }
+                      <span class="text-xs text-slate-400">{{ l.unidad }}</span>
+                      @if (l.srv.ingrediente && !l.srv.ingrediente.activo) {
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full border bg-slate-100 text-slate-500 border-slate-200">Inactivo</span>
+                      }
+                    </div>
+                    @if (l.faltantes.length > 0) {
+                      <div class="mt-1.5 flex flex-wrap gap-1">
+                        @for (f of l.faltantes; track f) {
+                          <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full border bg-amber-50 text-amber-800 border-amber-200">
+                            {{ f }}
+                            @if (esFaltaPrueba(f) && editable()) {
+                              <a href="/mis-ingredientes" target="_blank" rel="noopener" class="underline hover:text-amber-900">Registrar prueba</a>
+                            }
+                          </span>
+                        }
+                      </div>
+                    }
+                  </td>
+                  <td class="px-3 py-3">
+                    @if (editable()) {
+                      <input type="number" step="0.0001" min="0" [value]="l.cantidadTexto" placeholder="0.0000"
+                             [attr.aria-label]="'Cantidad de ' + l.nombre"
+                             (input)="cambiarCantidad(v.id, l.srv, $any($event.target).value)"
+                             [class]="inputCls(l.cantidadInvalida, 'tabular-nums text-right')" />
+                    } @else {
+                      <span class="tabular-nums">{{ num4(l.cantidad) }}</span>
+                    }
+                  </td>
+                  <td class="px-3 py-3 min-w-[14rem]">
+                    @if (l.srv.tipo === 'ingrediente') {
+                      @if (editable()) {
+                        <select [attr.aria-label]="'Prueba de ' + l.nombre" [class]="cInput"
+                                (change)="cambiarPrueba(v.id, l.srv, $any($event.target).value)">
+                          <option value="" [selected]="l.pruebaElegida === null">{{ l.textoEnUso }}</option>
+                          @for (o of l.opciones; track o.id) {
+                            <option [value]="o.id" [selected]="l.pruebaElegida === o.id">{{ o.texto }}</option>
+                          }
+                        </select>
+                      } @else if (l.srv.prueba) {
+                        <span class="text-slate-700">{{ l.srv.prueba.proveedor }} {{ dinero(l.srv.prueba.precioKg) }}</span>
+                      } @else { <span class="text-slate-400">—</span> }
+                    } @else {
+                      <span class="text-xs text-slate-400">Costo de la subficha</span>
+                    }
+                  </td>
+                  <td class="px-3 py-3 text-slate-600">{{ l.presentacion || '—' }}</td>
+                  <td class="px-3 py-3 text-right tabular-nums">{{ dinero(l.costoKgFinal) }}</td>
+                  <td class="px-3 py-3 text-right tabular-nums">{{ num4(l.factorCorreccion) }}</td>
+                  <td class="px-3 py-3 text-right tabular-nums">{{ num4(l.gramajeBrutoComprar) }}</td>
+                  <td class="px-3 py-3 text-right tabular-nums font-bold text-slate-800">{{ dinero(l.subtotal) }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="9" class="px-6 py-8 text-center text-slate-400">Esta ficha no tiene ingredientes.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ============ 3. TOTALES ============ -->
+      <section class="space-y-3">
+        @if (!v.totales.completa) {
+          <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            {{ v.totales.lineasIncompletas === 1 ? 'Falta 1 línea por completar' : 'Faltan ' + v.totales.lineasIncompletas + ' líneas por completar' }}.
+          </div>
+        }
+        @let ok = v.totales.completa;
+        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          <div class="bg-white rounded-2xl border border-slate-100 shadow p-4">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Peso total</div>
+            <div class="mt-1 text-lg font-extrabold text-slate-800 tabular-nums">{{ ok ? num4(v.totales.pesoTotal) : '—' }}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-100 shadow p-4">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Costo de receta</div>
+            <div class="mt-1 text-lg font-extrabold text-slate-800 tabular-nums">{{ ok ? dinero(v.totales.costoReceta) : '—' }}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-100 shadow p-4">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Raciones</div>
+            <div class="mt-1 text-lg font-extrabold text-slate-800 tabular-nums">{{ ok ? raciones(v.totales.numPorciones) : '—' }}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-100 shadow p-4">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Costo por plato</div>
+            <div class="mt-1 text-lg font-extrabold text-slate-800 tabular-nums">{{ ok ? dinero(v.totales.costoPorcion) : '—' }}</div>
+          </div>
+          <div class="bg-teal-50 rounded-2xl border border-teal-100 shadow p-4">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-teal-600">PVP sugerido</div>
+            <div class="mt-1 text-lg font-extrabold text-teal-800 tabular-nums">{{ ok ? dinero(v.totales.pvp) : '—' }}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-100 shadow p-4">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Costo por kg de elaboración</div>
+            <div class="mt-1 text-lg font-extrabold text-slate-800 tabular-nums">{{ ok ? dinero(v.totales.costoKgElaboracion) : '—' }}</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 4. MISE EN PLACE ============ -->
+      <section class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 p-6 space-y-6">
+        <h2 class="text-base font-bold text-slate-800">Mise en place <span class="text-xs font-normal text-slate-400">(opcional)</span></h2>
+
+        <!-- Técnicas de corte -->
+        <div>
+          <h3 class="text-sm font-bold text-slate-700 mb-2">Técnicas de corte</h3>
+          @if (editable()) {
+            <div class="space-y-2">
+              @for (t of loc.tecnicasCorte; track t.k; let i = $index) {
+                <div class="flex flex-col md:flex-row gap-2 md:items-start">
+                  <div class="md:w-64 space-y-2">
+                    <select [class]="cInput" aria-label="Ingrediente" (change)="elegirIngredienteItem(v.id, t, $any($event.target).value)">
+                      <option value="" [selected]="!t.otro && !t.ingrediente">Ingrediente…</option>
+                      @for (n of v.nombresIngredientes; track n) {
+                        <option [value]="n" [selected]="!t.otro && t.ingrediente === n">{{ n }}</option>
+                      }
+                      <option [value]="OTRO" [selected]="t.otro">Otro…</option>
+                    </select>
+                    @if (t.otro) {
+                      <input type="text" maxlength="150" placeholder="Escribe el ingrediente" [value]="t.ingrediente"
+                             (input)="setItem(v.id, t, 'ingrediente', $any($event.target).value)" [class]="cInput" />
+                    }
+                  </div>
+                  <input type="text" maxlength="150" placeholder="Técnica (ej. Brunoise)" aria-label="Técnica" [value]="t.tecnica"
+                         (input)="setItem(v.id, t, 'tecnica', $any($event.target).value)" [class]="cInput + ' md:flex-1'" />
+                  <button type="button" (click)="quitarItem(v.id, 'tecnicasCorte', i)" title="Quitar"
+                          class="self-end md:self-auto px-3 py-2 rounded-xl text-sm font-bold text-red-600 hover:bg-red-50 transition">✕</button>
+                </div>
+              }
+            </div>
+            <button type="button" (click)="agregarCorte(v.id)" class="mt-2 text-sm font-bold text-teal-600 hover:text-teal-700">+ Agregar técnica de corte</button>
+          } @else {
+            @if (loc.tecnicasCorte.length === 0) { <p class="text-sm text-slate-400">—</p> }
+            <ul class="text-sm text-slate-700 space-y-1">
+              @for (t of loc.tecnicasCorte; track t.k) { <li><span class="font-bold">{{ t.ingrediente }}</span>: {{ t.tecnica }}</li> }
+            </ul>
+          }
+        </div>
+
+        <!-- Procesos -->
+        <div>
+          <h3 class="text-sm font-bold text-slate-700 mb-2">Procesos</h3>
+          @if (editable()) {
+            <div class="space-y-3">
+              @for (p of loc.procesos; track p.k; let i = $index) {
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-2 md:items-start">
+                  <div class="md:col-span-3 space-y-2">
+                    <select [class]="cInput" aria-label="Ingrediente" (change)="elegirIngredienteItem(v.id, p, $any($event.target).value)">
+                      <option value="" [selected]="!p.otro && !p.ingrediente">Ingrediente…</option>
+                      @for (n of v.nombresIngredientes; track n) {
+                        <option [value]="n" [selected]="!p.otro && p.ingrediente === n">{{ n }}</option>
+                      }
+                      <option [value]="OTRO" [selected]="p.otro">Otro…</option>
+                    </select>
+                    @if (p.otro) {
+                      <input type="text" maxlength="150" placeholder="Escribe el ingrediente" [value]="p.ingrediente"
+                             (input)="setItem(v.id, p, 'ingrediente', $any($event.target).value)" [class]="cInput" />
+                    }
+                  </div>
+                  <input type="text" maxlength="150" placeholder="Técnica (ej. Blanquear)" aria-label="Técnica" [value]="p.tecnica"
+                         (input)="setItem(v.id, p, 'tecnica', $any($event.target).value)" [class]="cInput + ' md:col-span-4'" />
+                  <input type="text" maxlength="50" placeholder="Tiempo (ej. 10 minutos)" aria-label="Tiempo" [value]="p.tiempo"
+                         (input)="setItem(v.id, p, 'tiempo', $any($event.target).value)" [class]="cInput + ' md:col-span-2'" />
+                  <input type="text" maxlength="50" placeholder="Temperatura (ej. 92 °C)" aria-label="Temperatura" [value]="p.temperatura"
+                         (input)="setItem(v.id, p, 'temperatura', $any($event.target).value)" [class]="cInput + ' md:col-span-2'" />
+                  <button type="button" (click)="quitarItem(v.id, 'procesos', i)" title="Quitar"
+                          class="md:col-span-1 justify-self-end px-3 py-2 rounded-xl text-sm font-bold text-red-600 hover:bg-red-50 transition">✕</button>
+                </div>
+              }
+            </div>
+            <button type="button" (click)="agregarProceso(v.id)" class="mt-2 text-sm font-bold text-teal-600 hover:text-teal-700">+ Agregar proceso</button>
+          } @else {
+            @if (loc.procesos.length === 0) { <p class="text-sm text-slate-400">—</p> }
+            <ul class="text-sm text-slate-700 space-y-1">
+              @for (p of loc.procesos; track p.k) {
+                <li><span class="font-bold">{{ p.ingrediente }}</span>: {{ p.tecnica }}@if (p.tiempo) { · {{ p.tiempo }} }@if (p.temperatura) { · {{ p.temperatura }} }</li>
+              }
+            </ul>
+          }
+        </div>
+      </section>
+
+      <!-- ============ 5. EQUIPOS Y UTENSILIOS ============ -->
+      <section class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 p-6">
+        <h2 class="text-base font-bold text-slate-800 mb-3">Equipos y utensilios <span class="text-xs font-normal text-slate-400">(opcional)</span></h2>
+        @if (editable()) {
+          <textarea rows="3" maxlength="2000" aria-label="Equipos y utensilios" [value]="loc.equiposUtensilios"
+                    (input)="setCampo(v.id, 'equiposUtensilios', $any($event.target).value)" [class]="cInput"></textarea>
+        } @else {
+          <p class="text-sm text-slate-700 whitespace-pre-line">{{ loc.equiposUtensilios || '—' }}</p>
+        }
+      </section>
+
+      <!-- ============ 6. PREPARACIÓN ============ -->
+      <section class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 p-6">
+        <h2 class="text-base font-bold text-slate-800 mb-3">Preparación</h2>
+        @if (editable()) {
+          @if (!tienePasos(loc)) {
+            <div class="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">Se necesita al menos 1 paso para entregar.</div>
+          }
+          <ol class="space-y-2">
+            @for (p of loc.pasos; track p.k; let i = $index, primero = $first, ultimo = $last) {
+              <li class="flex gap-2 items-start">
+                <span class="mt-2 w-6 shrink-0 text-right text-sm font-bold text-slate-400 tabular-nums">{{ i + 1 }}.</span>
+                <textarea rows="2" maxlength="1000" [attr.aria-label]="'Paso ' + (i + 1)" [value]="p.texto"
+                          (input)="setItem(v.id, p, 'texto', $any($event.target).value)" [class]="cInput + ' flex-1'"></textarea>
+                <div class="flex flex-col sm:flex-row gap-1 shrink-0">
+                  <button type="button" (click)="moverPaso(v.id, i, -1)" [disabled]="primero" title="Subir"
+                          class="px-2 py-1.5 rounded-lg text-sm text-slate-500 hover:bg-slate-100 disabled:opacity-30">↑</button>
+                  <button type="button" (click)="moverPaso(v.id, i, 1)" [disabled]="ultimo" title="Bajar"
+                          class="px-2 py-1.5 rounded-lg text-sm text-slate-500 hover:bg-slate-100 disabled:opacity-30">↓</button>
+                  <button type="button" (click)="quitarItem(v.id, 'pasos', i)" title="Quitar"
+                          class="px-2 py-1.5 rounded-lg text-sm font-bold text-red-600 hover:bg-red-50">✕</button>
+                </div>
+              </li>
+            }
+          </ol>
+          <button type="button" (click)="agregarPaso(v.id)" class="mt-2 text-sm font-bold text-teal-600 hover:text-teal-700">+ Agregar paso</button>
+        } @else {
+          @if (loc.pasos.length === 0) { <p class="text-sm text-slate-400">—</p> }
+          <ol class="list-decimal pl-5 space-y-1 text-sm text-slate-700">
+            @for (p of loc.pasos; track p.k) { <li class="whitespace-pre-line">{{ p.texto }}</li> }
+          </ol>
+        }
+      </section>
+
+      <!-- ============ 7. OBSERVACIONES ============ -->
+      <section class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 p-6">
+        <h2 class="text-base font-bold text-slate-800 mb-3">Observaciones <span class="text-xs font-normal text-slate-400">(opcional)</span></h2>
+        @if (editable()) {
+          <textarea rows="3" maxlength="2000" aria-label="Observaciones" [value]="loc.observaciones"
+                    (input)="setCampo(v.id, 'observaciones', $any($event.target).value)" [class]="cInput"></textarea>
+        } @else {
+          <p class="text-sm text-slate-700 whitespace-pre-line">{{ loc.observaciones || '—' }}</p>
+        }
+      </section>
+    }
+  }
+  }
+</div>
+
+<app-confirm-dialog [abierto]="confirmarDescartar()" titulo="¿Descartar borrador?" textoConfirmar="Descartar"
+                    [procesando]="descartando()" (confirmar)="descartar()" (cancelar)="confirmarDescartar.set(false)">
+  Se borrará tu ficha y sus subfichas. Esta acción no se puede deshacer.
+</app-confirm-dialog>
+
+<app-confirm-dialog [abierto]="confirmarSalida()" titulo="Cambios sin guardar" textoConfirmar="Salir de todos modos"
+                    textoCancelar="Quedarme" (confirmar)="responderSalida(true)" (cancelar)="responderSalida(false)">
+  Hay cambios que aún no se guardan. Si sales ahora, podrían perderse.
+</app-confirm-dialog>

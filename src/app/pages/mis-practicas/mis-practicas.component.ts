@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 
 import { PracticaEstudiante, PracticasService } from '../../services/practicas.service';
 import { URGENCIA_CLASES, formatearFechaLimite, tiempoRestante, urgencia } from '../../shared/fecha';
+import { badgeEstadoFicha } from '../../shared/estado-ficha';
 
 /** /mis-practicas — prácticas del curso del estudiante. */
 @Component({
@@ -17,6 +18,7 @@ export class MisPracticasComponent implements OnInit {
 
   readonly formatearFecha = formatearFechaLimite;
   readonly tiempoRestante = tiempoRestante;
+  readonly badge = badgeEstadoFicha;
 
   readonly practicas = signal<PracticaEstudiante[]>([]);
   readonly cargando = signal(true);

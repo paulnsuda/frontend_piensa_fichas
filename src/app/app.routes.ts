@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard } from './guards/auth.guard';
 import { roleGuard } from './guards/role.guard';
 import { cursoGuard, sinCursoGuard } from './guards/curso.guard';
+import { cambiosPendientesGuard } from './guards/cambios-pendientes.guard';
 
 export const routes: Routes = [
   // ======================================
@@ -96,6 +97,19 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/mis-practicas/mis-practica-detalle.component').then(m => m.MisPracticaDetalleComponent),
         canActivate: [roleGuard('estudiante')],
         title: 'Práctica'
+      },
+      {
+        path: 'mis-fichas',
+        loadComponent: () => import('./pages/mis-fichas/mis-fichas.component').then(m => m.MisFichasComponent),
+        canActivate: [roleGuard('estudiante')],
+        title: 'Mis fichas'
+      },
+      {
+        path: 'mis-fichas/:id',
+        loadComponent: () => import('./pages/mis-fichas/ficha-editor.component').then(m => m.FichaEditorComponent),
+        canActivate: [roleGuard('estudiante')],
+        canDeactivate: [cambiosPendientesGuard],
+        title: 'Ficha'
       },
       {
         path: 'recetas',

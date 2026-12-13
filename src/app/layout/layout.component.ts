@@ -53,6 +53,7 @@ export class LayoutComponent {
     ];
     if (this.auth.esEstudiante()) {
       lista.push({ ruta: '/mis-practicas', texto: 'Prácticas' });
+      lista.push({ ruta: '/mis-fichas', texto: 'Mis fichas' });
       lista.push({ ruta: '/mis-ingredientes', texto: 'Mis ingredientes' });
     }
     if (this.auth.esProfesor()) {
