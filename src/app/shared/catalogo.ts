@@ -24,3 +24,27 @@ export const GRUPO_LABEL: Record<GrupoIngrediente, string> = Object.fromEntries(
 ) as Record<GrupoIngrediente, string>;
 
 export const UNIDADES: UnidadMedida[] = ['kg', 'L'];
+
+/** Ingrediente del catálogo tal como viene dentro de subfichas y prácticas. */
+export interface IngredienteResumen {
+  id: number;
+  nombre: string;
+  grupo: GrupoIngrediente;
+  unidad: UnidadMedida;
+  activo: boolean;
+}
+
+/** Agrupa ingredientes en el orden de GRUPOS_INGREDIENTE; omite grupos vacíos. */
+export function agruparPorGrupo<T extends { grupo: GrupoIngrediente }>(
+  lista: T[],
+): { grupo: GrupoIngrediente; label: string; items: T[] }[] {
+  const porGrupo = new Map<GrupoIngrediente, T[]>();
+  for (const i of lista) {
+    const items = porGrupo.get(i.grupo) ?? [];
+    items.push(i);
+    porGrupo.set(i.grupo, items);
+  }
+  return GRUPOS_INGREDIENTE
+    .filter(g => porGrupo.has(g.value))
+    .map(g => ({ grupo: g.value, label: g.label, items: porGrupo.get(g.value)! }));
+}

@@ -62,6 +62,42 @@ export const routes: Routes = [
         title: 'Mis ingredientes'
       },
       {
+        path: 'subfichas',
+        loadComponent: () => import('./pages/subfichas/subfichas.component').then(m => m.SubfichasComponent),
+        canActivate: [roleGuard('profesor')],
+        title: 'Subfichas'
+      },
+      {
+        path: 'practicas',
+        loadComponent: () => import('./pages/practicas/practicas.component').then(m => m.PracticasComponent),
+        canActivate: [roleGuard('profesor')],
+        title: 'Prácticas'
+      },
+      {
+        path: 'practicas/nueva',
+        loadComponent: () => import('./pages/practicas/practica-form.component').then(m => m.PracticaFormComponent),
+        canActivate: [roleGuard('profesor')],
+        title: 'Nueva práctica'
+      },
+      {
+        path: 'practicas/:id/editar',
+        loadComponent: () => import('./pages/practicas/practica-form.component').then(m => m.PracticaFormComponent),
+        canActivate: [roleGuard('profesor')],
+        title: 'Editar práctica'
+      },
+      {
+        path: 'mis-practicas',
+        loadComponent: () => import('./pages/mis-practicas/mis-practicas.component').then(m => m.MisPracticasComponent),
+        canActivate: [roleGuard('estudiante')],
+        title: 'Prácticas'
+      },
+      {
+        path: 'mis-practicas/:id',
+        loadComponent: () => import('./pages/mis-practicas/mis-practica-detalle.component').then(m => m.MisPracticaDetalleComponent),
+        canActivate: [roleGuard('estudiante')],
+        title: 'Práctica'
+      },
+      {
         path: 'recetas',
         loadComponent: () => import('./pages/recetas/recetas.component').then(m => m.RecetasComponent),
         title: 'Crear Receta'

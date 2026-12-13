@@ -1,0 +1,175 @@
+<div class="space-y-6 max-w-4xl mx-auto">
+
+  <!-- Encabezado -->
+  <div>
+    <a routerLink="/practicas" class="text-sm font-bold text-teal-600 hover:text-teal-700">← Volver a prácticas</a>
+    <h1 class="mt-2 text-2xl font-extrabold text-slate-800 tracking-tight">{{ editando() ? 'Editar práctica' : 'Nueva práctica' }}</h1>
+    <p class="text-sm text-slate-500 mt-1">Elige los ingredientes y subfichas. Las cantidades las define cada estudiante en su ficha.</p>
+  </div>
+
+  @if (cargando()) {
+    <div class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 px-8 py-12 text-center text-slate-400">Cargando…</div>
+  } @else {
+    <form [formGroup]="form" (ngSubmit)="guardar()" novalidate class="space-y-6">
+
+      @if (erroresServidor().length > 0) {
+        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3" role="alert">
+          <p class="text-sm font-bold text-red-700">No se pudo guardar:</p>
+          <ul class="mt-1 list-disc pl-5 text-sm text-red-700 space-y-0.5">
+            @for (e of erroresServidor(); track $index) { <li>{{ e }}</li> }
+          </ul>
+        </div>
+      }
+
+      <!-- Datos generales -->
+      <section class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 p-6 space-y-4">
+        <h2 class="text-base font-bold text-slate-800">Datos de la práctica</h2>
+
+        <div>
+          <label for="curso" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Curso</label>
+          @if (!editando() && cursos().length === 0) {
+            <p class="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5">
+              No tienes cursos activos. Pide al administrador que te asigne uno.
+            </p>
+          } @else {
+            <select id="curso" formControlName="cursoId"
+                    class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition disabled:bg-slate-100 disabled:text-slate-500"
+                    [ngClass]="form.controls.cursoId.invalid && form.controls.cursoId.touched ? 'border-red-300' : 'border-slate-200'">
+              <option [ngValue]="null" disabled>Elige un curso…</option>
+              @for (c of cursos(); track c.id) {
+                <option [ngValue]="c.id">{{ c.nombre }} · {{ c.paralelo }} · {{ c.periodo }}</option>
+              }
+            </select>
+            @if (editando()) {
+              <p class="mt-1 text-xs text-slate-400">El curso de una práctica no se puede cambiar.</p>
+            } @else if (form.controls.cursoId.invalid && form.controls.cursoId.touched) {
+              <p class="mt-1 text-xs text-red-600">Elige el curso.</p>
+            }
+          }
+        </div>
+
+        <div>
+          <label for="nombre" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Nombre</label>
+          <input id="nombre" formControlName="nombre" maxlength="150" placeholder="Ej. Seco de pollo"
+                 class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
+                 [ngClass]="form.controls.nombre.invalid && form.controls.nombre.touched ? 'border-red-300' : 'border-slate-200'" />
+          @if (form.controls.nombre.invalid && form.controls.nombre.touched) {
+            <p class="mt-1 text-xs text-red-600">El nombre es obligatorio (máx. 150).</p>
+          }
+        </div>
+
+        <div>
+          <label for="descripcion" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">
+            Descripción <span class="normal-case font-medium text-slate-400">(opcional)</span>
+          </label>
+          <textarea id="descripcion" formControlName="descripcion" rows="4" maxlength="2000"
+                    placeholder="Indicaciones para tus estudiantes…"
+                    class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
+                    [ngClass]="form.controls.descripcion.invalid ? 'border-red-300' : 'border-slate-200'"></textarea>
+          <p class="mt-1 text-xs text-slate-400 text-right tabular-nums">{{ form.controls.descripcion.value.length }} / 2000</p>
+        </div>
+
+        <div>
+          <label for="fecha" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Fecha y hora límite</label>
+          <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <input id="fecha" type="datetime-local" formControlName="fechaLimite"
+                   class="block w-full sm:w-72 px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
+                   [ngClass]="form.controls.fechaLimite.invalid && form.controls.fechaLimite.touched ? 'border-red-300' : 'border-slate-200'" />
+            @if (fechaTexto()) {
+              <div class="text-sm">
+                <div class="font-medium text-slate-700">{{ fechaTexto() }}</div>
+                <div class="text-xs font-bold" [ngClass]="form.controls.fechaLimite.hasError('fechaPasada') ? 'text-red-600' : 'text-slate-500'">{{ fechaRestante() }}</div>
+              </div>
+            }
+          </div>
+          @if (form.controls.fechaLimite.touched) {
+            @if (form.controls.fechaLimite.hasError('required')) {
+              <p class="mt-1 text-xs text-red-600">Indica la fecha y hora límite.</p>
+            } @else if (form.controls.fechaLimite.hasError('fechaPasada') || form.controls.fechaLimite.hasError('fechaInvalida')) {
+              <p class="mt-1 text-xs text-red-600">La fecha límite debe ser futura.</p>
+            }
+          }
+        </div>
+      </section>
+
+      <!-- Ingredientes -->
+      <section class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 p-6 space-y-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-800">Ingredientes</h2>
+          <p class="text-sm text-slate-500">El estudiante solo podrá usar estos ingredientes (y los de las subfichas).</p>
+        </div>
+        <app-selector-ingredientes [(seleccionados)]="ingredientesSel" />
+      </section>
+
+      <!-- Subfichas -->
+      <section class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 p-6 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">Subfichas</h2>
+            <p class="text-sm text-slate-500">Cada subficha elegida será una ficha más que entrega el estudiante.</p>
+          </div>
+          <div class="flex items-center gap-3 shrink-0 text-sm">
+            <button type="button" (click)="recargarSubfichas()" [disabled]="recargandoSubfichas()"
+                    class="font-bold text-slate-500 hover:text-slate-700 disabled:opacity-50">
+              {{ recargandoSubfichas() ? 'Actualizando…' : 'Actualizar lista' }}
+            </button>
+            <a routerLink="/subfichas" target="_blank" rel="noopener" class="font-bold text-teal-600 hover:text-teal-700">Crear subficha ↗</a>
+          </div>
+        </div>
+
+        @if (subfichas().length === 0) {
+          <p class="text-sm text-slate-400 rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center">
+            Aún no tienes subfichas. Créalas en otra pestaña y pulsa "Actualizar lista".
+          </p>
+        } @else {
+          <ul class="rounded-xl border border-slate-200 divide-y divide-slate-100">
+            @for (s of subfichas(); track s.id) {
+              <li class="px-4 py-3">
+                <div class="flex items-center gap-3">
+                  <input type="checkbox" [id]="'sf-' + s.id" [checked]="subfichasSel().has(s.id)" (change)="toggleSubficha(s.id)"
+                         class="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500" />
+                  <label [for]="'sf-' + s.id" class="flex-1 min-w-0 cursor-pointer">
+                    <span class="text-sm font-bold text-slate-800">{{ s.nombre }}</span>
+                    <span class="ml-2 text-xs font-bold px-2 py-0.5 rounded-full border bg-indigo-50 text-indigo-700 border-indigo-100">{{ tipoLabel[s.tipoPlato] }}</span>
+                  </label>
+                  <button type="button" (click)="toggleExpandida(s.id)" [attr.aria-expanded]="expandidas().has(s.id)"
+                          class="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-teal-600 hover:text-teal-700">
+                    <span class="inline-block transition-transform" [class.rotate-90]="expandidas().has(s.id)">▸</span>
+                    {{ s.ingredientes.length }} {{ s.ingredientes.length === 1 ? 'ingrediente' : 'ingredientes' }}
+                  </button>
+                </div>
+                @if (expandidas().has(s.id)) {
+                  <ul class="mt-2 ml-7 flex flex-wrap gap-1.5">
+                    @for (i of s.ingredientes; track i.id) {
+                      <li class="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border"
+                          [ngClass]="i.activo ? 'bg-slate-50 text-slate-700 border-slate-200' : 'bg-slate-100 text-slate-400 border-slate-200'">
+                        {{ i.nombre }}
+                        @if (!i.activo) { <span class="font-bold uppercase text-[10px]">Inactivo</span> }
+                      </li>
+                    }
+                  </ul>
+                }
+              </li>
+            }
+          </ul>
+        }
+        <p class="text-xs text-slate-500">{{ subfichasSel().size }} {{ subfichasSel().size === 1 ? 'subficha seleccionada' : 'subfichas seleccionadas' }}</p>
+      </section>
+
+      @if (intentoGuardar() && vacia()) {
+        <p class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+          La práctica debe tener al menos un ingrediente o una subficha.
+        </p>
+      }
+
+      <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <a routerLink="/practicas"
+           class="px-4 py-2.5 rounded-xl text-sm font-bold text-center text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Cancelar</a>
+        <button type="submit" [disabled]="guardando() || (!editando() && cursos().length === 0)"
+                class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-md shadow-teal-500/20 transition disabled:opacity-50">
+          {{ guardando() ? 'Guardando…' : (editando() ? 'Guardar cambios' : 'Crear práctica') }}
+        </button>
+      </div>
+    </form>
+  }
+</div>

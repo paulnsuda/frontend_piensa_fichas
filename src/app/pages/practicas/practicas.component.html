@@ -1,0 +1,79 @@
+<div class="space-y-6">
+
+  <!-- Encabezado -->
+  <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight">Prácticas</h1>
+      <p class="text-sm text-slate-500 mt-1">Define los ingredientes y subfichas de cada práctica. Tus estudiantes costean y entregan su ficha antes de la fecha límite.</p>
+    </div>
+    <a routerLink="/practicas/nueva"
+       class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-md shadow-teal-500/20 transition">
+      <span class="text-lg leading-none">+</span> Nueva práctica
+    </a>
+  </div>
+
+  <!-- Filtro -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+    <label for="filtro-curso" class="text-sm font-bold text-slate-500 shrink-0">Curso</label>
+    <select id="filtro-curso" [value]="cursoFiltro() ?? ''" (change)="onCurso($any($event.target).value)"
+            class="block w-full sm:w-96 px-3 py-2.5 border border-slate-200 rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition">
+      <option value="">Todos</option>
+      @for (c of cursos(); track c.id) {
+        <option [value]="c.id">{{ c.nombre }} · {{ c.paralelo }} · {{ c.periodo }}{{ c.activo ? '' : ' (inactivo)' }}</option>
+      }
+    </select>
+  </div>
+
+  @if (cargando() && practicas().length === 0) {
+    <div class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 px-8 py-12 text-center text-slate-400">Cargando prácticas…</div>
+  } @else if (practicas().length === 0) {
+    <div class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 px-8 py-12 flex flex-col items-center justify-center text-center text-slate-400">
+      <span class="text-4xl mb-2 opacity-50">📋</span>
+      @if (errorCarga()) {
+        <p>{{ errorCarga() }}</p>
+        <button type="button" (click)="cargar()" class="mt-3 text-sm font-bold text-teal-600 hover:text-teal-700">Reintentar</button>
+      } @else if (cursoFiltro()) {
+        <p>Este curso aún no tiene prácticas.</p>
+        <button type="button" (click)="onCurso('')" class="mt-3 text-sm font-bold text-teal-600 hover:text-teal-700">Ver todas</button>
+      } @else {
+        <p>Aún no tienes prácticas. Crea la primera para tu curso.</p>
+      }
+    </div>
+  } @else {
+    <div class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 overflow-hidden transition-opacity" [class.opacity-60]="cargando()">
+      <ul class="divide-y divide-slate-100">
+        @for (p of practicas(); track p.id) {
+          <li class="px-6 py-4 flex flex-col lg:flex-row lg:items-center gap-3 hover:bg-slate-50/70 transition-colors">
+            <div class="flex-1 min-w-0">
+              <a [routerLink]="['/practicas', p.id, 'editar']" class="text-base font-bold text-slate-800 hover:text-teal-700 break-words">{{ p.nombre }}</a>
+              @if (p.curso; as c) {
+                <div class="text-sm text-slate-500">{{ c.nombre }} · {{ c.paralelo }} · {{ c.periodo }}</div>
+              }
+              <div class="mt-1 text-xs text-slate-500">
+                {{ p.totalIngredientes }} {{ p.totalIngredientes === 1 ? 'ingrediente' : 'ingredientes' }} ·
+                {{ p.totalSubfichas }} {{ p.totalSubfichas === 1 ? 'subficha' : 'subfichas' }}
+              </div>
+            </div>
+
+            <div class="lg:w-64 lg:text-right">
+              <div class="text-sm text-slate-700 tabular-nums">{{ formatearFecha(p.fechaLimite) }}</div>
+              <div class="text-xs font-bold" [ngClass]="vencida(p) ? 'text-red-600' : 'text-slate-500'">{{ tiempoRestante(p.fechaLimite) }}</div>
+            </div>
+
+            <div class="flex gap-2 lg:justify-end">
+              <a [routerLink]="['/practicas', p.id, 'editar']"
+                 class="px-3 py-1.5 rounded-lg text-sm font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition whitespace-nowrap">Ver / Editar</a>
+              <button type="button" (click)="pedirEliminar(p)"
+                      class="px-3 py-1.5 rounded-lg text-sm font-bold text-red-600 bg-red-50 hover:bg-red-100 transition">Eliminar</button>
+            </div>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+</div>
+
+<app-confirm-dialog [abierto]="!!aEliminar()" titulo="¿Eliminar práctica?" textoConfirmar="Eliminar"
+                    [procesando]="eliminando()" (confirmar)="confirmarEliminar()" (cancelar)="cancelarEliminar()">
+  Se eliminará la práctica <strong>{{ aEliminar()?.nombre }}</strong>. Esta acción no se puede deshacer.
+</app-confirm-dialog>

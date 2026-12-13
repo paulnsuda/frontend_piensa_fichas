@@ -1,0 +1,101 @@
+<!-- Fila de ingrediente con estado de su prueba de rendimiento -->
+<ng-template #filaIngrediente let-i>
+  <li class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3 px-4 py-2.5">
+    <div class="flex-1 min-w-0 flex items-center gap-2">
+      <span class="text-sm font-medium text-slate-800">{{ i.nombre }}</span>
+      <span class="text-xs text-slate-400">{{ i.unidad }}</span>
+    </div>
+    @if (conPrueba()) {
+      @if (tienePrueba(i)) {
+        <span class="inline-flex items-center gap-1 text-xs font-bold text-emerald-700">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+          Prueba registrada
+        </span>
+      } @else {
+        <span class="inline-flex items-center gap-2 text-xs font-bold px-2.5 py-1 rounded-full border bg-amber-50 text-amber-800 border-amber-200">
+          Falta tu prueba de rendimiento
+          <a routerLink="/mis-ingredientes" class="underline hover:text-amber-900">Registrar</a>
+        </span>
+      }
+    }
+  </li>
+</ng-template>
+
+<div class="space-y-6 max-w-4xl mx-auto">
+  <a routerLink="/mis-practicas" class="text-sm font-bold text-teal-600 hover:text-teal-700">← Volver a prácticas</a>
+
+  @if (cargando()) {
+    <div class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 px-8 py-12 text-center text-slate-400">Cargando práctica…</div>
+  } @else {
+  @if (practica(); as p) {
+
+    <!-- Encabezado -->
+    <section class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 p-6">
+      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+        <div class="min-w-0">
+          <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight break-words">{{ p.nombre }}</h1>
+          @if (p.profesor) { <p class="text-sm text-slate-500 mt-0.5">Prof. {{ p.profesor.nombre }}</p> }
+        </div>
+        <div class="sm:text-right shrink-0">
+          <div class="text-sm text-slate-700 tabular-nums">{{ formatearFecha(p.fechaLimite) }}</div>
+          <span class="inline-block mt-1 text-xs font-bold px-2.5 py-1 rounded-full border" [ngClass]="claseUrgencia(p.fechaLimite)">
+            {{ tiempoRestante(p.fechaLimite) }}
+          </span>
+        </div>
+      </div>
+      @if (p.descripcion) {
+        <p class="mt-4 text-sm text-slate-600 whitespace-pre-line">{{ p.descripcion }}</p>
+      }
+
+      <div class="mt-5 flex flex-col sm:flex-row sm:items-center gap-3">
+        <button type="button" disabled
+                class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 opacity-50 cursor-not-allowed">Llenar ficha</button>
+        <span class="text-xs text-slate-400">Disponible próximamente</span>
+      </div>
+    </section>
+
+    @if (faltantes() > 0) {
+      <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <span>Te {{ faltantes() === 1 ? 'falta 1 prueba' : 'faltan ' + faltantes() + ' pruebas' }} de rendimiento para costear esta práctica.</span>
+        <a routerLink="/mis-ingredientes" class="font-bold underline hover:text-amber-900 shrink-0">Ir a Mis ingredientes</a>
+      </div>
+    }
+
+    <!-- Ingredientes -->
+    @if (p.ingredientes.length > 0) {
+      <section class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 overflow-hidden">
+        <header class="px-6 py-4 border-b border-slate-100 bg-slate-50/80">
+          <h2 class="text-base font-bold text-slate-800">Ingredientes ({{ p.ingredientes.length }})</h2>
+        </header>
+        @for (g of gruposIngredientes(); track g.grupo) {
+          <div class="px-6 pt-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ g.label }}</div>
+          <ul class="mx-2 divide-y divide-slate-100">
+            @for (i of g.items; track i.id) {
+              <ng-container *ngTemplateOutlet="filaIngrediente; context: { $implicit: i }" />
+            }
+          </ul>
+        }
+        <div class="h-3"></div>
+      </section>
+    }
+
+    <!-- Subfichas -->
+    @for (s of p.subfichas; track s.id) {
+      <section class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 overflow-hidden">
+        <header class="px-6 py-4 border-b border-slate-100 bg-slate-50/80 flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Subficha</span>
+          <h2 class="text-base font-bold text-slate-800">{{ s.nombre }}</h2>
+          <span class="text-xs font-bold px-2 py-0.5 rounded-full border bg-indigo-50 text-indigo-700 border-indigo-100">{{ tipoLabel[s.tipoPlato] }}</span>
+        </header>
+        <ul class="mx-2 py-1 divide-y divide-slate-100">
+          @for (i of s.ingredientes; track i.id) {
+            <ng-container *ngTemplateOutlet="filaIngrediente; context: { $implicit: i }" />
+          }
+        </ul>
+      </section>
+    }
+  }
+  }
+</div>

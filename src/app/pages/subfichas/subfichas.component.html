@@ -1,0 +1,156 @@
+<div class="space-y-6">
+
+  <!-- Encabezado -->
+  <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-extrabold text-slate-800 tracking-tight">Subfichas</h1>
+      <p class="text-sm text-slate-500 mt-1">Plantillas que definen qué ingredientes lleva una preparación. Tus estudiantes las costean dentro de cada práctica.</p>
+    </div>
+    <button type="button" (click)="nueva()"
+            class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 shadow-md shadow-teal-500/20 transition">
+      <span class="text-lg leading-none">+</span> Nueva subficha
+    </button>
+  </div>
+
+  @if (cargando() && subfichas().length === 0) {
+    <div class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 px-8 py-12 text-center text-slate-400">Cargando subfichas…</div>
+  } @else if (subfichas().length === 0) {
+    <div class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 px-8 py-12 flex flex-col items-center justify-center text-center text-slate-400">
+      <span class="text-4xl mb-2 opacity-50">🥣</span>
+      @if (errorCarga()) {
+        <p>{{ errorCarga() }}</p>
+        <button type="button" (click)="cargar()" class="mt-3 text-sm font-bold text-teal-600 hover:text-teal-700">Reintentar</button>
+      } @else {
+        <p>Aún no tienes subfichas. Crea una para reutilizarla en tus prácticas (ej. salsa, puré, guarnición).</p>
+      }
+    </div>
+  } @else {
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 transition-opacity" [class.opacity-60]="cargando()">
+      @for (s of subfichas(); track s.id) {
+        <article class="bg-white rounded-3xl shadow-lg shadow-slate-200 border border-slate-100 flex flex-col overflow-hidden">
+          <div class="p-5 flex-1">
+            <div class="flex items-start justify-between gap-3">
+              <h2 class="text-base font-bold text-slate-800 break-words">{{ s.nombre }}</h2>
+              <span class="shrink-0 text-xs font-bold px-2.5 py-1 rounded-full border bg-indigo-50 text-indigo-700 border-indigo-100">{{ tipoLabel[s.tipoPlato] }}</span>
+            </div>
+
+            <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
+              <button type="button" (click)="toggleExpandida(s.id)" [attr.aria-expanded]="expandidas().has(s.id)"
+                      class="inline-flex items-center gap-1 font-bold text-teal-600 hover:text-teal-700">
+                <span class="inline-block transition-transform" [class.rotate-90]="expandidas().has(s.id)">▸</span>
+                {{ s.ingredientes.length }} {{ s.ingredientes.length === 1 ? 'ingrediente' : 'ingredientes' }}
+              </button>
+              <span class="text-slate-300">·</span>
+              @if (s.usadaEnPracticas > 0) {
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full border bg-amber-50 text-amber-700 border-amber-200">Usada en {{ s.usadaEnPracticas }} práctica(s)</span>
+              } @else {
+                <span class="text-xs text-slate-400">Usada en 0 prácticas</span>
+              }
+            </div>
+
+            @if (expandidas().has(s.id)) {
+              <ul class="mt-3 flex flex-wrap gap-1.5">
+                @for (i of s.ingredientes; track i.id) {
+                  <li class="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full border"
+                      [ngClass]="i.activo ? 'bg-slate-50 text-slate-700 border-slate-200' : 'bg-slate-100 text-slate-400 border-slate-200'"
+                      [title]="grupoLabel[i.grupo] + ' · ' + i.unidad">
+                    {{ i.nombre }}
+                    @if (!i.activo) { <span class="font-bold uppercase text-[10px]">Inactivo</span> }
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+
+          <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/70 flex justify-end gap-2">
+            <button type="button" (click)="editar(s)"
+                    class="px-3 py-1.5 rounded-lg text-sm font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 transition">Editar</button>
+            <button type="button" (click)="duplicar(s)" [disabled]="duplicando() !== null"
+                    class="px-3 py-1.5 rounded-lg text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition disabled:opacity-50">
+              {{ duplicando() === s.id ? 'Duplicando…' : 'Duplicar' }}
+            </button>
+            <button type="button" (click)="pedirEliminar(s)"
+                    class="px-3 py-1.5 rounded-lg text-sm font-bold text-red-600 bg-red-50 hover:bg-red-100 transition">Eliminar</button>
+          </div>
+        </article>
+      }
+    </div>
+  }
+</div>
+
+<!-- Modal crear / editar -->
+@if (modalAbierto()) {
+  <div class="fixed inset-0 z-[100] flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" (click)="cerrarModal()"></div>
+
+    <form [formGroup]="form" (ngSubmit)="guardar()" novalidate role="dialog" aria-modal="true" aria-labelledby="titulo-subficha"
+          class="relative w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-100 p-6 max-h-[92vh] overflow-y-auto">
+      <h3 id="titulo-subficha" class="text-lg font-bold text-slate-800">
+        {{ editando() ? 'Editar subficha' : 'Nueva subficha' }}
+      </h3>
+
+      @if (erroresServidor().length > 0) {
+        <div class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3" role="alert">
+          <p class="text-sm font-bold text-red-700">No se pudo guardar:</p>
+          <ul class="mt-1 list-disc pl-5 text-sm text-red-700 space-y-0.5">
+            @for (e of erroresServidor(); track $index) { <li>{{ e }}</li> }
+          </ul>
+        </div>
+      }
+
+      <div class="mt-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="sm:col-span-2">
+            <label for="nombre-subficha" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Nombre</label>
+            <input id="nombre-subficha" formControlName="nombre" maxlength="150" placeholder="Ej. Salsa de maracuyá"
+                   class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
+                   [ngClass]="form.controls.nombre.invalid && form.controls.nombre.touched ? 'border-red-300' : 'border-slate-200'" />
+            @if (form.controls.nombre.invalid && form.controls.nombre.touched) {
+              <p class="mt-1 text-xs text-red-600">El nombre es obligatorio (máx. 150).</p>
+            }
+          </div>
+          <div>
+            <label for="tipo-subficha" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Tipo de plato</label>
+            <select id="tipo-subficha" formControlName="tipoPlato"
+                    class="block w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition">
+              @for (t of tiposPlato; track t.value) { <option [value]="t.value">{{ t.label }}</option> }
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <span class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Ingredientes</span>
+          @if (bloqueada()) {
+            <div class="mb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+              <p class="text-sm text-amber-800">
+                Se usa en {{ editando()!.usadaEnPracticas }} práctica(s): duplícala para cambiar sus ingredientes.
+              </p>
+              <button type="button" (click)="duplicar(editando()!, true)" [disabled]="duplicando() !== null || guardando()"
+                      class="shrink-0 px-3 py-1.5 rounded-lg text-sm font-bold text-amber-800 bg-white border border-amber-300 hover:bg-amber-100 transition disabled:opacity-50">
+                {{ duplicando() !== null ? 'Duplicando…' : 'Duplicar' }}
+              </button>
+            </div>
+          }
+          <app-selector-ingredientes [(seleccionados)]="ingredientesSel" [bloqueado]="bloqueada()" />
+          @if (intentoGuardar() && ingredientesSel().length === 0) {
+            <p class="mt-1 text-xs text-red-600">Elige al menos un ingrediente.</p>
+          }
+        </div>
+      </div>
+
+      <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <button type="button" (click)="cerrarModal()" [disabled]="guardando()"
+                class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition disabled:opacity-50">Cancelar</button>
+        <button type="submit" [disabled]="guardando() || duplicando() !== null"
+                class="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-teal-600 hover:bg-teal-700 transition disabled:opacity-50">
+          {{ guardando() ? 'Guardando…' : 'Guardar' }}
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+<app-confirm-dialog [abierto]="!!aEliminar()" titulo="¿Eliminar subficha?" textoConfirmar="Eliminar"
+                    [procesando]="eliminando()" (confirmar)="confirmarEliminar()" (cancelar)="cancelarEliminar()">
+  Se eliminará la subficha <strong>{{ aEliminar()?.nombre }}</strong>. Esta acción no se puede deshacer.
+</app-confirm-dialog>
