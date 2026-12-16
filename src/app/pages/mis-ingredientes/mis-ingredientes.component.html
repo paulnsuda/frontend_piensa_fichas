@@ -237,12 +237,12 @@
           <!-- Precio -->
           <div class="sm:w-1/2 sm:pr-2">
             <label for="precio" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">Precio por {{ unidad() }} ($)</label>
-            <input id="precio" type="number" step="0.0001" min="0" formControlName="precioKg" placeholder="0.00"
+            <input id="precio" type="text" inputmode="decimal" autocomplete="off" appDecimal [decimales]="4" formControlName="precioKg" placeholder="0.00"
                    class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition tabular-nums"
                    [ngClass]="form.controls.precioKg.invalid && form.controls.precioKg.touched ? 'border-red-300' : 'border-slate-200'" />
             @if (form.controls.precioKg.touched && form.controls.precioKg.invalid) {
               <p class="mt-1 text-xs text-red-600">
-                {{ form.controls.precioKg.hasError('decimales') ? 'Máximo 4 decimales.' : 'Ingresa un precio mayor o igual a 0.' }}
+                {{ form.controls.precioKg.hasError('decimal') ? msgDecimal : form.controls.precioKg.hasError('decimales') ? 'Máximo 4 decimales.' : 'Ingresa un precio mayor o igual a 0.' }}
               </p>
             }
           </div>
@@ -341,12 +341,12 @@
       <ng-template #campoPeso let-ctrl="ctrl" let-id="id" let-etiqueta="etiqueta" let-min="min">
         <div [formGroup]="form">
           <label [for]="id" class="block text-xs font-bold text-slate-500 uppercase tracking-wide mb-1">{{ etiqueta }} ({{ unidad() }})</label>
-          <input [id]="id" type="number" step="0.0001" min="0" [formControlName]="ctrl"
+          <input [id]="id" type="text" inputmode="decimal" autocomplete="off" appDecimal [decimales]="4" [formControlName]="ctrl"
                  class="block w-full px-3 py-2.5 border rounded-xl text-sm text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition tabular-nums"
                  [ngClass]="form.get(ctrl)?.invalid && form.get(ctrl)?.touched ? 'border-red-300' : 'border-slate-200'" />
           @if (form.get(ctrl)?.invalid && form.get(ctrl)?.touched) {
             <p class="mt-1 text-xs text-red-600">
-              {{ form.get(ctrl)?.hasError('decimales') ? 'Máximo 4 decimales.' : 'Debe ser ' + min + '.' }}
+              {{ form.get(ctrl)?.hasError('decimal') ? msgDecimal : form.get(ctrl)?.hasError('decimales') ? 'Máximo 4 decimales.' : 'Debe ser ' + min + '.' }}
             </p>
           }
         </div>

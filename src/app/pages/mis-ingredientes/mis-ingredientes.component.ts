@@ -16,6 +16,7 @@ import { GRUPOS_INGREDIENTE, GRUPO_LABEL, GrupoIngrediente, UnidadMedida } from 
 import { TOLERANCIA_PESOS_KG, calcularPrueba, redondear, validarPesos } from '../../shared/costeo';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '../../shared/toast/toast.service';
+import { DecimalInputDirective } from '../../shared/decimal-input.directive';
 
 const MAX_NUMERIC = 99_999_999; // numeric(12,4) del backend
 const MAX_SUGERENCIAS = 30;
@@ -36,7 +37,7 @@ interface GrupoPruebas {
 @Component({
   selector: 'app-mis-ingredientes',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, ConfirmDialogComponent],
+  imports: [CommonModule, ReactiveFormsModule, ConfirmDialogComponent, DecimalInputDirective],
   templateUrl: './mis-ingredientes.component.html',
 })
 export class MisIngredientesComponent implements OnInit {
@@ -49,6 +50,7 @@ export class MisIngredientesComponent implements OnInit {
   readonly grupos = GRUPOS_INGREDIENTE;
   readonly grupoLabel = GRUPO_LABEL;
   readonly tolerancia = TOLERANCIA_PESOS_KG;
+  readonly msgDecimal = 'Número no válido (usa coma o punto, hasta 4 decimales)';
 
   // --- Listado y filtros ---
   readonly pruebas = signal<PruebaRendimiento[]>([]);

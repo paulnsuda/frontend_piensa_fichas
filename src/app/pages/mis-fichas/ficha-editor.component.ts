@@ -18,6 +18,8 @@ import { ConCambiosPendientes } from '../../guards/cambios-pendientes.guard';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '../../shared/toast/toast.service';
 import { calcularFicha, redondear } from '../../shared/costeo';
+import { formatearDecimal, parseDecimal } from '../../shared/decimal';
+import { DecimalInputDirective } from '../../shared/decimal-input.directive';
 import { TIPOS_PLATO, TIPO_PLATO_LABEL, TipoPlato } from '../../shared/tipos-plato';
 import { URGENCIA_CLASES, formatearFechaLimite, tiempoRestante, urgencia } from '../../shared/fecha';
 import { badgeEstadoFicha } from '../../shared/estado-ficha';
@@ -102,22 +104,22 @@ type Tarea =
   | { tipo: 'lineas'; fichaId: number; cambios: Map<number, CambioLinea> }
   | { tipo: 'datos'; fichaId: number };
 
-/** Texto → número. Vacío = null. `valido` = número finito con a lo más `decimales`. */
+/**
+ * Texto → número (coma o punto como separador). Vacío = null.
+ * `valido` = formato correcto con a lo más `decimales` (ver parseDecimal).
+ */
 function parsear(texto: string, decimales: number): { valor: number | null; valido: boolean } {
-  const t = (texto ?? '').trim();
-  if (t === '') { return { valor: null, valido: true }; }
-  const n = Number(t);
-  if (!Number.isFinite(n)) { return { valor: null, valido: false }; }
-  return { valor: n, valido: redondear(n, decimales) === n };
+  const v = parseDecimal(texto ?? '', decimales);
+  return v === undefined ? { valor: null, valido: false } : { valor: v, valido: true };
 }
 
-const aTexto = (n: number | null | undefined) => (n === null || n === undefined ? '' : String(n));
+const aTexto = (n: number | null | undefined) => formatearDecimal(n ?? null, 4);
 
 /** /mis-fichas/:id — el estudiante llena su ficha (borrador) con costos en vivo. */
 @Component({
   selector: 'app-ficha-editor',
   standalone: true,
-  imports: [CommonModule, RouterModule, ConfirmDialogComponent],
+  imports: [CommonModule, RouterModule, ConfirmDialogComponent, DecimalInputDirective],
   templateUrl: './ficha-editor.component.html',
 })
 export class FichaEditorComponent implements OnInit, OnDestroy, ConCambiosPendientes {
@@ -613,6 +615,11 @@ export class FichaEditorComponent implements OnInit, OnDestroy, ConCambiosPendie
   tamanoInvalido(loc: FichaLocal): boolean {
     const p = parsear(loc.tamanoTexto, 4);
     return !p.valido || (p.valor !== null && !(p.valor > 0 && p.valor <= MAX_PORCION));
+  }
+
+  /** Texto que no es un número válido (formato o decimales de más); vacío no cuenta. */
+  noEsNumero(texto: string, decimales: number): boolean {
+    return !parsear(texto, decimales).valido;
   }
 
   multiplicadorValido(loc: FichaLocal): boolean {

@@ -114,10 +114,12 @@
             </div>
             <div class="sm:col-span-1 lg:col-span-2">
               <label [for]="'porcion-' + v.id" [class]="cLabel">Tamaño de porción (kg o L)</label>
-              <input [id]="'porcion-' + v.id" type="number" step="0.0001" min="0" [value]="loc.tamanoTexto" placeholder="0.25"
+              <input [id]="'porcion-' + v.id" type="text" inputmode="decimal" autocomplete="off" appDecimal [decimales]="4" [value]="loc.tamanoTexto" placeholder="0,25"
                      (input)="setCampo(v.id, 'tamanoTexto', $any($event.target).value)"
                      [class]="inputCls(tamanoInvalido(loc), 'tabular-nums')" />
-              @if (tamanoInvalido(loc)) {
+              @if (noEsNumero(loc.tamanoTexto, 4)) {
+                <p class="mt-1 text-xs text-red-600">Número no válido</p>
+              } @else if (tamanoInvalido(loc)) {
                 <p class="mt-1 text-xs text-red-600">Debe ser mayor que 0 (hasta 4 decimales).</p>
               } @else if (!v.tamanoOk) {
                 <p class="mt-1 text-xs text-amber-700">Falta el tamaño de porción.</p>
@@ -125,10 +127,12 @@
             </div>
             <div class="sm:col-span-1 lg:col-span-2">
               <label [for]="'mult-' + v.id" [class]="cLabel">Multiplicador del PVP</label>
-              <input [id]="'mult-' + v.id" type="number" step="0.01" min="1" max="20" [value]="loc.multiplicadorTexto"
+              <input [id]="'mult-' + v.id" type="text" inputmode="decimal" autocomplete="off" appDecimal [decimales]="2" [value]="loc.multiplicadorTexto"
                      (input)="setCampo(v.id, 'multiplicadorTexto', $any($event.target).value)"
                      [class]="inputCls(!multiplicadorValido(loc), 'tabular-nums')" />
-              @if (!multiplicadorValido(loc)) { <p class="mt-1 text-xs text-red-600">Entre 1 y 20 (hasta 2 decimales).</p> }
+              @if (noEsNumero(loc.multiplicadorTexto, 2)) {
+                <p class="mt-1 text-xs text-red-600">Número no válido</p>
+              } @else if (!multiplicadorValido(loc)) { <p class="mt-1 text-xs text-red-600">Entre 1 y 20 (hasta 2 decimales).</p> }
             </div>
           </div>
         } @else {
@@ -201,10 +205,11 @@
                   </td>
                   <td class="px-3 py-3">
                     @if (editable()) {
-                      <input type="number" step="0.0001" min="0" [value]="l.cantidadTexto" placeholder="0.0000"
+                      <input type="text" inputmode="decimal" autocomplete="off" appDecimal [decimales]="4" [value]="l.cantidadTexto" placeholder="0,0000"
                              [attr.aria-label]="'Cantidad de ' + l.nombre"
                              (input)="cambiarCantidad(v.id, l.srv, $any($event.target).value)"
                              [class]="inputCls(l.cantidadInvalida, 'tabular-nums text-right')" />
+                      @if (l.cantidadInvalida) { <p class="mt-1 text-xs text-red-600 text-right">Número no válido</p> }
                     } @else {
                       <span class="tabular-nums">{{ num4(l.cantidad) }}</span>
                     }
